@@ -80,6 +80,21 @@ change); never silent.
   else record still-open.
 - Word counts: hold Ch10 ~2000; run voice + idiomatic passes before release.
 
+## RT-kernel decision (recorded 2026-11-27, within approved fallback)
+
+Verified during Phase 2: Fedora 45 ships no `kernel-rt` in base/updates; the
+stock kernel is `CONFIG_PREEMPT_DYNAMIC` (tunable to `preempt=full`). A full
+PREEMPT_RT kernel exists only via the `@kernel-vanilla/stable` COPR, whose
+Fedora-45 chroot was empty at check time. The outline's Ch10 scope (isolcpus/
+nohz_full, pinning, RT scheduling = SCHED_FIFO, mlock, cyclictest before/after)
+is fully satisfiable on the stock kernel, since SCHED_FIFO needs no PREEMPT_RT
+kernel. Guest block therefore measures the real before/after with isolcpus/
+nohz_full + preempt=full + pin + SCHED_FIFO + mlock as the spine, and ATTEMPTS
+the PREEMPT_RT COPR kernel opportunistically: if the chroot is populated at run
+time, add it as a labelled bonus lane; if not, the prose states which kernel was
+used and names PREEMPT_RT as the further step. No faked RT boot. This is the
+plan's own risk-1 fallback, pre-cleared by the owner's "Approve as planned".
+
 ## Risks
 - RT kernel won't boot in nested KVM -> verify uname -rv + CONFIG_PREEMPT_RT=y +
   /proc/cmdline; revert + reword if it fails.
