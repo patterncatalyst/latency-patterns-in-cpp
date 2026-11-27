@@ -4,7 +4,7 @@
 set -euo pipefail
 export LIBVIRT_DEFAULT_URI="${LIBVIRT_DEFAULT_URI:-qemu:///system}"
 LAB_PREFIX="${LAB_PREFIX:-lowlat}"
-CACHE_DIR="${LAB_CACHE:-$HOME/.cache/${LAB_PREFIX}-lab}"
+CACHE_DIR="${LAB_CACHE:-$HOME/${LAB_PREFIX}-lab}"
 VM="${1:?usage: destroy-vm.sh <vm-name>}"
 virsh destroy "$VM" 2>/dev/null || true
 # --snapshots-metadata: undefine refuses a domain that still has snapshots.

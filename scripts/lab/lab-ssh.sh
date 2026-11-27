@@ -16,7 +16,7 @@
 # Guest host keys go to a lab-only known_hosts file, never ~/.ssh/known_hosts.
 set -euo pipefail
 LAB_PREFIX="${LAB_PREFIX:-lowlat}"
-CACHE_DIR="${LAB_CACHE:-$HOME/.cache/${LAB_PREFIX}-lab}"
+CACHE_DIR="${LAB_CACHE:-$HOME/${LAB_PREFIX}-lab}"
 SSH_PUBKEY="${SSH_PUBKEY:-$HOME/.ssh/id_ed25519.pub}"
 CFG="$CACHE_DIR/ssh_config"
 mkdir -p "$CACHE_DIR"

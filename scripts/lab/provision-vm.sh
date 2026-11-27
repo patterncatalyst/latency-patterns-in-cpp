@@ -17,8 +17,15 @@
 # user in the `libvirt` group (or wrap via `sg libvirt -c '...'`). See
 # references/vm-lab.md.
 #
-# Downloads the Fedora Cloud Base qcow2 once into ~/.cache, then layers a per-VM
-# overlay disk so re-provisioning is cheap and the base stays pristine.
+# Downloads the Fedora Cloud Base qcow2 once into the lab cache dir, then layers
+# a per-VM overlay disk so re-provisioning is cheap and the base stays pristine.
+#
+# The cache dir defaults to $HOME/<prefix>-lab, NOT ~/.cache: the system libvirt
+# qemu process (uid 107) must traverse the path to the disk, and ~/.cache is
+# mode 700 (owner only). $HOME is already world-traversable (mode 711) on this
+# host, so a 755 dir directly under it lets qemu reach the disk with no sudo and
+# no permission change to any existing directory (see CLAUDE.md, "Never change
+# the development host"). Override with LAB_CACHE if your $HOME is not traversable.
 
 set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)" && cd "$SCRIPT_DIR"
@@ -39,7 +46,7 @@ BASE_URL="https://download.fedoraproject.org/pub/fedora/linux/releases/${FEDORA_
 # Confirmed present at BASE_URL via `curl -sI` on 2026-11-27 (302 -> mirror ->
 # 200, Content-Length 606732288). Re-verify before bumping FEDORA_VER.
 BASE_IMG="${BASE_IMG:-Fedora-Cloud-Base-Generic-${FEDORA_VER}-1.4.x86_64.qcow2}"
-CACHE_DIR="${LAB_CACHE:-$HOME/.cache/${LAB_PREFIX}-lab}"
+CACHE_DIR="${LAB_CACHE:-$HOME/${LAB_PREFIX}-lab}"
 
 RED=$'\033[0;31m'; GRN=$'\033[0;32m'; CYN=$'\033[0;36m'; YLW=$'\033[1;33m'; RST=$'\033[0m'
 step() { echo "${CYN}━━ $*${RST}"; }
