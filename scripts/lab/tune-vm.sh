@@ -1,10 +1,18 @@
 #!/usr/bin/env bash
 # tune-vm.sh — tune a lowlat lab guest for Chapter 10 ("taming the host").
 #
-# Ensures the realtime kernel and realtime-tests (cyclictest) are installed,
-# sets the realtime kernel as the default boot entry BY BLS ENTRY ID, appends
-# kernel cmdline isolation params for one chosen isolated vCPU, reboots, and
-# verifies the boot took.
+# Installs realtime-tests (cyclictest), applies CPU-isolation kernel cmdline
+# params (isolcpus/nohz_full/rcu_nocbs) plus preempt=full for one chosen vCPU,
+# sets that boot entry as default BY BLS ENTRY ID, reboots, and verifies the
+# boot took.
+#
+# The measured spine is Fedora's STOCK kernel with isolation + full preemption:
+# isolcpus/nohz_full/rcu_nocbs clear and quiet the isolated vCPU, preempt=full
+# makes the CONFIG_PREEMPT_DYNAMIC stock kernel fully preemptible, and the C++
+# example applies SCHED_FIFO and mlock itself. A full PREEMPT_RT kernel is
+# attempted opportunistically from a COPR (Fedora ships none in base/updates)
+# and used as a bonus boot target IF it installs; its absence is not fatal, and
+# the chapter names PREEMPT_RT as the further step beyond what is measured here.
 #
 # Runs entirely over the lab's vsock ssh (lab-ssh.sh), INTO THE GUEST. Every
 # privileged command below is `sudo` as the guest's own `fedora` user, inside
@@ -15,22 +23,22 @@
 #   ./tune-vm.sh --verify-only lowlat-target   # re-run just the verify checks
 #
 # Env overrides:
-#   ISOLATED_CORE      vCPU index to isolate (default: last vCPU, nproc - 1)
-#   RT_KERNEL_COPR      COPR providing kernel-rt (default: @kernel-vanilla/stable —
-#                       Fedora ships no kernel-rt in its base/updates repos;
-#                       confirmed via `dnf search`/`dnf provides` on the host,
-#                       2026-11-27. This COPR is occasionally genuinely empty
-#                       for a given release; the install step below fails
-#                       loud rather than silently skipping it)
-#   RT_KERNEL_PACKAGES  space-separated kernel-rt package names to install
+#   ISOLATED_CORE       vCPU index to isolate (default: last vCPU, nproc - 1)
+#   RT_KERNEL_COPR      COPR to try for kernel-rt (default: @kernel-vanilla/stable).
+#                       Fedora ships no kernel-rt in base/updates (confirmed via
+#                       dnf search/provides, 2026-11-27); this COPR is sometimes
+#                       genuinely empty for a release, so the install is best
+#                       effort and never fatal.
+#   RT_KERNEL_PACKAGES  space-separated kernel-rt package names to try
+#   SKIP_RT_KERNEL=1    do not even attempt the kernel-rt COPR; stock kernel only
 #   RT_BLS_ID           skip BLS-entry auto-detection, use this id verbatim
-#   WAIT_TRIES          ssh-over-vsock reboot-wait retries (default: 60, see
-#                       lab-ssh.sh)
+#   WAIT_TRIES          ssh-over-vsock reboot-wait retries (default: 60)
 set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 
 RT_KERNEL_COPR="${RT_KERNEL_COPR:-@kernel-vanilla/stable}"
 RT_KERNEL_PACKAGES="${RT_KERNEL_PACKAGES:-kernel-rt kernel-rt-core kernel-rt-modules kernel-rt-modules-extra}"
+SKIP_RT_KERNEL="${SKIP_RT_KERNEL:-0}"
 
 RED=$'\033[0;31m'; GRN=$'\033[0;32m'; CYN=$'\033[0;36m'; YLW=$'\033[1;33m'; RST=$'\033[0m'
 step() { echo "${CYN}━━ $*${RST}"; }
@@ -53,11 +61,17 @@ if [[ -z "$VM" ]]; then
   exit 1
 fi
 
+# run_verify ALWAYS requires the isolation cmdline and preempt=full to be live.
+# It requires PREEMPT_RT only when $1 == "rt" (an RT kernel was installed and
+# selected); on the stock-kernel spine it reports the preemption model instead
+# of failing on a missing PREEMPT_RT token.
 run_verify() {
-  step "verifying realtime kernel + isolation on ${VM}"
-  if ssh_vm bash -s -- "${ISOLATED_CORE}" <<'REMOTE'
+  local expect_rt="${1:-stock}"
+  step "verifying isolation + preemption on ${VM} (expecting: ${expect_rt} kernel)"
+  if ssh_vm bash -s -- "${ISOLATED_CORE}" "${expect_rt}" <<'REMOTE'
 set -euo pipefail
 isolated_core="$1"
+expect_rt="$2"
 fail=0
 
 krel="$(uname -r)"
@@ -65,22 +79,20 @@ kver="$(uname -v)"
 echo "kernel: ${krel} (${kver})"
 
 if printf '%s' "$kver" | grep -qi 'PREEMPT_RT'; then
-  echo "uname -v: PREEMPT_RT token present"
+  echo "preemption: PREEMPT_RT kernel"
+  rt_running=1
 else
-  echo "uname -v: no PREEMPT_RT token" >&2
-  fail=1
+  echo "preemption: stock kernel (not PREEMPT_RT)"
+  rt_running=0
 fi
 
-cfg="/boot/config-${krel}"
-if [ -r "$cfg" ] && grep -q '^CONFIG_PREEMPT_RT=y' "$cfg"; then
-  echo "CONFIG_PREEMPT_RT=y confirmed in ${cfg}"
-else
-  echo "CONFIG_PREEMPT_RT=y NOT found in ${cfg}" >&2
+if [ "$expect_rt" = "rt" ] && [ "$rt_running" -ne 1 ]; then
+  echo "expected a PREEMPT_RT kernel but booted a stock one" >&2
   fail=1
 fi
 
 cmdline=" $(cat /proc/cmdline) "
-for tok in "isolcpus=${isolated_core}" "nohz_full=${isolated_core}" "rcu_nocbs=${isolated_core}"; do
+for tok in "isolcpus=${isolated_core}" "nohz_full=${isolated_core}" "rcu_nocbs=${isolated_core}" "preempt=full"; do
   case "$cmdline" in
     *" ${tok} "*) echo "cmdline token present: ${tok}" ;;
     *)
@@ -91,7 +103,7 @@ for tok in "isolcpus=${isolated_core}" "nohz_full=${isolated_core}" "rcu_nocbs=$
 done
 
 if [ "$fail" -ne 0 ]; then
-  echo "VERIFY: FAILED -- the realtime kernel / isolation boot did not take" >&2
+  echo "VERIFY: FAILED -- the isolation/preemption boot did not take" >&2
   exit 1
 fi
 echo "VERIFY: PASSED"
@@ -99,7 +111,7 @@ REMOTE
   then
     ok "verify passed on ${VM} (isolated core ${ISOLATED_CORE})"
   else
-    die "verify FAILED on ${VM} -- see output above. The guest is likely still on its stock kernel/cmdline; do not trust any cyclictest run until this passes."
+    die "verify FAILED on ${VM} -- see output above. The guest is likely still on its stock cmdline; do not trust any cyclictest run until this passes."
   fi
 }
 
@@ -115,53 +127,88 @@ fi
 ok "isolating vCPU ${ISOLATED_CORE} on ${VM}"
 
 if [[ "$VERIFY_ONLY" -eq 1 ]]; then
-  run_verify
+  # Re-derive which kernel is expected from what is actually installed.
+  if ssh_vm rpm -q kernel-rt-core >/dev/null 2>&1; then run_verify rt; else run_verify stock; fi
   exit 0
 fi
 
-step "ensuring realtime kernel + realtime-tests are installed on ${VM}"
-ssh_vm sudo bash -s -- "${RT_KERNEL_COPR}" "${RT_KERNEL_PACKAGES}" <<'REMOTE'
+step "ensuring realtime-tests (cyclictest) is installed on ${VM}"
+ssh_vm sudo bash -s <<'REMOTE'
 set -euo pipefail
-copr="$1"
-pkgs="$2"
-
-if ! rpm -q kernel-rt-core >/dev/null 2>&1; then
-  echo "kernel-rt-core not present; enabling ${copr} and installing: ${pkgs}"
-  dnf -y copr enable "$copr"
-  # shellcheck disable=SC2086  # $pkgs is a deliberate space-separated package list
-  dnf -y --setopt=allow_vendor_change=1 install $pkgs
-fi
-rpm -q kernel-rt-core >/dev/null 2>&1 \
-  || { echo "kernel-rt-core still missing after installing from ${copr} -- see dnf output above" >&2; exit 1; }
-
 if ! rpm -q realtime-tests >/dev/null 2>&1; then
   dnf -y install realtime-tests
 fi
 command -v cyclictest >/dev/null 2>&1 \
   || { echo "cyclictest still missing after installing realtime-tests" >&2; exit 1; }
-
-echo "confirmed: kernel-rt-core and realtime-tests (cyclictest) present"
+echo "confirmed: cyclictest present"
 REMOTE
-ok "realtime kernel + realtime-tests present on ${VM}"
+ok "cyclictest present on ${VM}"
 
-step "setting the realtime kernel as default boot entry (by BLS id) and appending isolation cmdline"
-ssh_vm sudo bash -s -- "${ISOLATED_CORE}" "${RT_BLS_ID:-}" <<'REMOTE'
+# Opportunistic RT kernel: try the COPR, never fatal. RT_AVAILABLE drives entry
+# selection and verify expectation below.
+RT_AVAILABLE=0
+if [[ "$SKIP_RT_KERNEL" != "1" ]]; then
+  step "attempting opportunistic PREEMPT_RT kernel from ${RT_KERNEL_COPR} (non-fatal)"
+  if ssh_vm sudo bash -s -- "${RT_KERNEL_COPR}" "${RT_KERNEL_PACKAGES}" <<'REMOTE'
+set -euo pipefail
+copr="$1"
+pkgs="$2"
+if rpm -q kernel-rt-core >/dev/null 2>&1; then
+  echo "kernel-rt-core already present"
+  exit 0
+fi
+echo "enabling ${copr} and trying: ${pkgs}"
+if ! dnf -y copr enable "$copr"; then
+  echo "could not enable COPR ${copr}" >&2; exit 1
+fi
+# shellcheck disable=SC2086  # deliberate space-separated package list
+if ! dnf -y --setopt=allow_vendor_change=1 install $pkgs; then
+  echo "kernel-rt packages not installable from ${copr} (COPR chroot may be empty)" >&2; exit 1
+fi
+rpm -q kernel-rt-core >/dev/null 2>&1
+REMOTE
+  then
+    RT_AVAILABLE=1
+    ok "PREEMPT_RT kernel installed on ${VM} (bonus lane available)"
+  else
+    warn "no PREEMPT_RT kernel available; measuring on the stock kernel spine (isolation + preempt=full + SCHED_FIFO + mlock). This is the documented fallback."
+  fi
+else
+  warn "SKIP_RT_KERNEL=1; stock kernel spine only"
+fi
+
+step "selecting boot entry, appending isolation cmdline + preempt=full, setting default (by BLS id)"
+ssh_vm sudo bash -s -- "${ISOLATED_CORE}" "${RT_BLS_ID:-}" "${RT_AVAILABLE}" <<'REMOTE'
 set -euo pipefail
 isolated_core="$1"
 bls_id="$2"
+rt_available="$3"
+
+krel="$(uname -r)"
+
+pick_entry() {
+  # When an RT kernel is installed, target its BLS entry; otherwise target the
+  # entry for the currently-running stock kernel. Rescue entries are excluded.
+  local want_rt="$1" f
+  for f in /boot/loader/entries/*.conf; do
+    [ -f "$f" ] || continue
+    case "$f" in *rescue*) continue ;; esac
+    if [ "$want_rt" = "1" ]; then
+      grep -qiE '(^|[^a-z0-9])rt([.+_-]|[^a-z0-9]|$)' "$f" && printf '%s\n' "$f"
+    else
+      # stock: match the running kernel release, and do NOT match an rt entry
+      if grep -q "vmlinuz-${krel}\b" "$f" 2>/dev/null || [ "$f" = "/boot/loader/entries/$(cat /etc/machine-id)-${krel}.conf" ]; then
+        case "$f" in *rt*) continue ;; esac
+        printf '%s\n' "$f"
+      fi
+    fi
+  done
+}
 
 if [ -z "$bls_id" ]; then
-  mapfile -t candidates < <(
-    for f in /boot/loader/entries/*.conf; do
-      [ -f "$f" ] || continue
-      case "$f" in
-        *rescue*) continue ;;
-      esac
-      grep -qiE '(^|[^a-z0-9])rt([.+_-]|[^a-z0-9]|$)' "$f" && printf '%s\n' "$f"
-    done
-  )
+  mapfile -t candidates < <(pick_entry "$rt_available")
   if [ "${#candidates[@]}" -ne 1 ]; then
-    echo "expected exactly one realtime BLS entry under /boot/loader/entries, found ${#candidates[@]}:" >&2
+    echo "expected exactly one target BLS entry under /boot/loader/entries, found ${#candidates[@]}:" >&2
     printf '  %s\n' "${candidates[@]}" >&2
     echo "set RT_BLS_ID explicitly to disambiguate (id = the entry's filename, without .conf)" >&2
     exit 1
@@ -174,14 +221,12 @@ fi
 
 [ -f "$entry_file" ] || { echo "no BLS entry file at ${entry_file}" >&2; exit 1; }
 
-# Append isolation cmdline params directly to this entry's `options` line.
-# Not grubby --update-kernel/--args either: the same /boot btrfs-subvolume
-# path-resolution bug that silently no-ops `grubby --set-default` on Fedora
-# Cloud affects grubby's other path-matching subcommands too, so this script
-# never calls grubby at all -- it edits the BLS entry file in place and sets
-# the default with grub2-set-default, which takes the BLS id directly and
-# does not depend on grubby's path resolution.
-for tok in "isolcpus=${isolated_core}" "nohz_full=${isolated_core}" "rcu_nocbs=${isolated_core}"; do
+# Edit the BLS entry's `options` line in place. Never grubby: the /boot
+# btrfs-subvolume path-resolution bug that silently no-ops grubby --set-default
+# on Fedora Cloud affects its other path-matching subcommands too, so this
+# script edits the entry file directly and sets the default with
+# grub2-set-default, which takes the BLS id and needs no path resolution.
+for tok in "isolcpus=${isolated_core}" "nohz_full=${isolated_core}" "rcu_nocbs=${isolated_core}" "preempt=full"; do
   key="${tok%%=*}"
   if ! grep -q "^options .*${key}=" "$entry_file"; then
     sed -i "s/^\(options .*\)\$/\1 ${tok}/" "$entry_file"
@@ -189,15 +234,15 @@ for tok in "isolcpus=${isolated_core}" "nohz_full=${isolated_core}" "rcu_nocbs=$
 done
 
 grub2-set-default "$bls_id"
-echo "default boot entry set to ${bls_id} (grub2-set-default, BLS id -- never grubby --set-default)"
+echo "default boot entry set to ${bls_id} (grub2-set-default, BLS id)"
 echo "cmdline on ${entry_file}:"
 grep '^options' "$entry_file"
 REMOTE
 ok "boot default + isolation cmdline set on ${VM}"
 
-step "rebooting ${VM} to boot the realtime kernel"
+step "rebooting ${VM} to apply the isolation boot"
 ssh_vm sudo systemctl reboot || true
 sleep 5
 "$SCRIPT_DIR/lab-ssh.sh" "$VM" --wait || die "${VM} did not come back over lab ssh after reboot"
 
-run_verify
+if [[ "$RT_AVAILABLE" -eq 1 ]]; then run_verify rt; else run_verify stock; fi
