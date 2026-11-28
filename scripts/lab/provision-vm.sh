@@ -39,7 +39,6 @@ VM_NAME="${1:?usage: provision-vm.sh <vm-name>  (e.g. $LAB_PREFIX-target)}"
 VCPUS="${VCPUS:-2}"
 RAM_MB="${RAM_MB:-4096}"
 DISK_GB="${DISK_GB:-20}"
-SSH_PUBKEY="${SSH_PUBKEY:-$HOME/.ssh/id_ed25519.pub}"
 SSH_FWD_PORT="${SSH_FWD_PORT:-2222}"
 
 FEDORA_VER="${FEDORA_VER:-44}"
@@ -47,6 +46,14 @@ BASE_URL="https://download.fedoraproject.org/pub/fedora/linux/releases/${FEDORA_
 # Confirmed present at BASE_URL via `curl -sI` on 2026-11-28 (HTTP 200).
 BASE_IMG="${BASE_IMG:-Fedora-Cloud-Base-Generic-${FEDORA_VER}-1.7.x86_64.qcow2}"
 CACHE_DIR="${LAB_CACHE:-$HOME/${LAB_PREFIX}-lab}"
+
+# Dedicated, passphrase-less lab keypair under the cache dir. The lab authorizes
+# and uses this key, never the developer's personal key: the host's gcr-ssh-agent
+# holds the passphrase-protected personal key and hangs on signing for this path,
+# and a lab key keeps the throwaway guest's trust separate from the real identity.
+# Auto-generated in pre-flight if absent.
+LAB_KEY="${LAB_KEY:-$CACHE_DIR/lab_key}"
+SSH_PUBKEY="${SSH_PUBKEY:-$LAB_KEY.pub}"
 
 OVERLAY="$CACHE_DIR/${VM_NAME}.qcow2"
 SEED="$CACHE_DIR/${VM_NAME}-seed.img"
@@ -65,7 +72,6 @@ command -v qemu-system-x86_64 >/dev/null || die "qemu-system-x86_64 not found (d
 command -v qemu-img >/dev/null || die "qemu-img not found (dnf install qemu-img)"
 command -v cloud-localds >/dev/null || die "cloud-localds not found (dnf install cloud-utils)"
 [[ -r /dev/kvm && -w /dev/kvm ]] || die "/dev/kvm not accessible — cannot use KVM acceleration"
-[[ -f "$SSH_PUBKEY" ]] || die "no SSH public key at $SSH_PUBKEY — generate one: ssh-keygen -t ed25519"
 
 if [[ -f "$PIDFILE" ]] && kill -0 "$(cat "$PIDFILE" 2>/dev/null)" 2>/dev/null; then
   die "a qemu for '$VM_NAME' is already running (pid $(cat "$PIDFILE")) — run ./destroy-vm.sh $VM_NAME first"
@@ -73,31 +79,45 @@ fi
 
 mkdir -p "$CACHE_DIR"
 
-# ---- Base image -------------------------------------------------------------
-step "ensuring Fedora ${FEDORA_VER} Cloud Base image is cached"
-if [[ ! -f "$CACHE_DIR/$BASE_IMG" ]]; then
-  warn "downloading $BASE_IMG (verify the exact filename at $BASE_URL)"
-  curl -fL --retry 3 -o "$CACHE_DIR/$BASE_IMG" "$BASE_URL/$BASE_IMG"
+# Ensure the dedicated lab keypair exists (passphrase-less, lab-only).
+if [[ "$SSH_PUBKEY" == "$LAB_KEY.pub" && ! -f "$LAB_KEY" ]]; then
+  step "generating dedicated lab ssh key: $LAB_KEY"
+  ssh-keygen -t ed25519 -N '' -C "${LAB_PREFIX}-lab" -f "$LAB_KEY" >/dev/null
 fi
-ok "base image present: $CACHE_DIR/$BASE_IMG"
+[[ -f "$SSH_PUBKEY" ]] || die "no SSH public key at $SSH_PUBKEY"
 
-# ---- Per-VM overlay disk ----------------------------------------------------
-step "creating ${DISK_GB}G overlay disk for $VM_NAME"
-# Idempotent: clear a prior (even failed) run's overlay/seed before recreating.
-rm -f "$OVERLAY" "$SEED"
-qemu-img create -f qcow2 -F qcow2 -b "$CACHE_DIR/$BASE_IMG" "$OVERLAY" "${DISK_GB}G"
-ok "overlay: $OVERLAY"
+# RELAUNCH=1 boots an existing overlay + seed again (used by lab-up.sh) instead
+# of recreating them, so a stopped guest restarts with its state intact.
+if [[ "${RELAUNCH:-0}" == "1" ]]; then
+  [[ -f "$OVERLAY" && -f "$SEED" ]] || die "RELAUNCH=1 but no existing overlay/seed for $VM_NAME — provision it first"
+  ok "relaunching existing overlay: $OVERLAY"
+else
+  # ---- Base image -----------------------------------------------------------
+  step "ensuring Fedora ${FEDORA_VER} Cloud Base image is cached"
+  if [[ ! -f "$CACHE_DIR/$BASE_IMG" ]]; then
+    warn "downloading $BASE_IMG (verify the exact filename at $BASE_URL)"
+    curl -fL --retry 3 -o "$CACHE_DIR/$BASE_IMG" "$BASE_URL/$BASE_IMG"
+  fi
+  ok "base image present: $CACHE_DIR/$BASE_IMG"
 
-# ---- cloud-init seed --------------------------------------------------------
-step "building cloud-init seed for $VM_NAME"
-PUBKEY_CONTENT="$(cat "$SSH_PUBKEY")"
-TMP_USERDATA="$(mktemp)"
-sed -e "s|__HOSTNAME__|${VM_NAME}|g" \
-    -e "s|__SSH_PUBKEY__|${PUBKEY_CONTENT}|g" \
-    cloud-init/user-data.tmpl > "$TMP_USERDATA"
-cloud-localds "$SEED" "$TMP_USERDATA" cloud-init/meta-data
-rm -f "$TMP_USERDATA"
-ok "seed: $SEED"
+  # ---- Per-VM overlay disk --------------------------------------------------
+  step "creating ${DISK_GB}G overlay disk for $VM_NAME"
+  # Idempotent: clear a prior (even failed) run's overlay/seed before recreating.
+  rm -f "$OVERLAY" "$SEED"
+  qemu-img create -f qcow2 -F qcow2 -b "$CACHE_DIR/$BASE_IMG" "$OVERLAY" "${DISK_GB}G"
+  ok "overlay: $OVERLAY"
+
+  # ---- cloud-init seed ------------------------------------------------------
+  step "building cloud-init seed for $VM_NAME"
+  PUBKEY_CONTENT="$(cat "$SSH_PUBKEY")"
+  TMP_USERDATA="$(mktemp)"
+  sed -e "s|__HOSTNAME__|${VM_NAME}|g" \
+      -e "s|__SSH_PUBKEY__|${PUBKEY_CONTENT}|g" \
+      cloud-init/user-data.tmpl > "$TMP_USERDATA"
+  cloud-localds "$SEED" "$TMP_USERDATA" cloud-init/meta-data
+  rm -f "$TMP_USERDATA"
+  ok "seed: $SEED"
+fi
 
 # ---- Boot the guest (direct qemu, daemonized) -------------------------------
 step "booting $VM_NAME ($VCPUS vCPU / ${RAM_MB}MB / ${DISK_GB}G), SLIRP user-net, ssh on 127.0.0.1:${SSH_FWD_PORT}"
