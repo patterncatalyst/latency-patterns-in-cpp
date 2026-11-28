@@ -1,35 +1,37 @@
 #!/usr/bin/env bash
 #
-# provision-vm.sh — provision a Fedora KVM guest via cloud-init for the
-# Chapter 10 ("taming the host") realtime lab.
+# provision-vm.sh — boot a throwaway Fedora KVM guest for the Chapter 10
+# ("taming the host") lab by running qemu-system-x86_64 DIRECTLY as this user,
+# without libvirt.
 #
-#   export LAB_PREFIX=lowlat             # names everything (default: lowlat)
-#   ./provision-vm.sh "$LAB_PREFIX-target"   # the deploy target
+#   export LAB_PREFIX=lowlat
+#   ./provision-vm.sh "$LAB_PREFIX-target"
 #
-# The VM name is just the argument — pass whatever you like; LAB_PREFIX only
-# provides sensible defaults elsewhere (lifecycle scripts, cache dir).
+# Why direct qemu and not libvirt: on this host the libvirt path was unreachable
+# in every transport we tried. vsock-ssh never started in the guest; the passt
+# backend handed the guest no IPv4 (so cloud-init's dnf hung); and the
+# qemu-guest-agent is SELinux-confined (virt_qemu_ga_t), so the guest could not
+# even be inspected to debug it. Running qemu as the user sidesteps all of that:
 #
-# Refuses to clobber an existing domain of the same name; run ./destroy-vm.sh
-# <name> first for a clean rebuild.
+#   - SLIRP user networking gives the guest a working IPv4 (10.0.2.15) with
+#     outbound NAT and DNS from qemu's built-in services, so dnf reaches the
+#     Fedora mirrors. No bridge, no NAT chain, no host firewall rule, so Docker's
+#     FORWARD DROP cannot interfere.
+#   - A hostfwd maps host loopback to the guest sshd:
+#         host 127.0.0.1:${SSH_FWD_PORT} -> guest:22   (./lab-ssh.sh <vm>)
+#   - A serial console log file, owned by this user, captures the full boot and
+#     cloud-init output for debugging (no svirt labeling in the way).
 #
-# Requires (host): virt-install, qemu-img, cloud-localds, passt + passt-selinux,
-# libvirt-ssh-proxy, libvirtd running, your
-# user in the `libvirt` group (or wrap via `sg libvirt -c '...'`). See
-# references/vm-lab.md.
+# Still a throwaway KVM VM; still entirely unprivileged. No sudo, no kernel, boot
+# parameter, sysctl, package or network change on the host (see CLAUDE.md,
+# "Never change the development host"). /dev/kvm is world-accessible here (0666).
 #
-# Downloads the Fedora Cloud Base qcow2 once into the lab cache dir, then layers
-# a per-VM overlay disk so re-provisioning is cheap and the base stays pristine.
-#
-# The cache dir defaults to $HOME/<prefix>-lab, NOT ~/.cache: the system libvirt
-# qemu process (uid 107) must traverse the path to the disk, and ~/.cache is
-# mode 700 (owner only). $HOME is already world-traversable (mode 711) on this
-# host, so a 755 dir directly under it lets qemu reach the disk with no sudo and
-# no permission change to any existing directory (see CLAUDE.md, "Never change
-# the development host"). Override with LAB_CACHE if your $HOME is not traversable.
-
+# The base image is pinned to Fedora 44 (the lgtm-systems-programming lab's
+# validated version); the shipped C++ binary is built fully static (see
+# examples/10-taming-the-host/demo.sh) so the guest's glibc version does not
+# matter. With SLIRP the Fedora version does not affect networking anyway.
 set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)" && cd "$SCRIPT_DIR"
-export LIBVIRT_DEFAULT_URI="${LIBVIRT_DEFAULT_URI:-qemu:///system}"
 
 # ---- Config -----------------------------------------------------------------
 LAB_PREFIX="${LAB_PREFIX:-lowlat}"
@@ -38,18 +40,19 @@ VCPUS="${VCPUS:-2}"
 RAM_MB="${RAM_MB:-4096}"
 DISK_GB="${DISK_GB:-20}"
 SSH_PUBKEY="${SSH_PUBKEY:-$HOME/.ssh/id_ed25519.pub}"
+SSH_FWD_PORT="${SSH_FWD_PORT:-2222}"
 
-# Fedora Cloud Base. Pinned to Fedora 44, the version the lgtm-systems-programming
-# VM lab was validated on (passt + ssh-over-vsock both work there). Fedora 45's
-# cloud image diverged on exactly those two (vsock-ssh auto-start and passt IPv4),
-# so this stays on the proven 44. The shipped C++ binary is built fully static
-# (see examples/10-taming-the-host/demo.sh) so the guest's older glibc does not
-# matter. Re-verify BASE_IMG at BASE_URL before bumping FEDORA_VER.
 FEDORA_VER="${FEDORA_VER:-44}"
 BASE_URL="https://download.fedoraproject.org/pub/fedora/linux/releases/${FEDORA_VER}/Cloud/x86_64/images"
 # Confirmed present at BASE_URL via `curl -sI` on 2026-11-28 (HTTP 200).
 BASE_IMG="${BASE_IMG:-Fedora-Cloud-Base-Generic-${FEDORA_VER}-1.7.x86_64.qcow2}"
 CACHE_DIR="${LAB_CACHE:-$HOME/${LAB_PREFIX}-lab}"
+
+OVERLAY="$CACHE_DIR/${VM_NAME}.qcow2"
+SEED="$CACHE_DIR/${VM_NAME}-seed.img"
+CONSOLE_LOG="$CACHE_DIR/${VM_NAME}-console.log"
+QMP_SOCK="$CACHE_DIR/${VM_NAME}-qmp.sock"
+PIDFILE="$CACHE_DIR/${VM_NAME}.pid"
 
 RED=$'\033[0;31m'; GRN=$'\033[0;32m'; CYN=$'\033[0;36m'; YLW=$'\033[1;33m'; RST=$'\033[0m'
 step() { echo "${CYN}━━ $*${RST}"; }
@@ -58,13 +61,15 @@ warn() { echo "${YLW}⚠ $*${RST}"; }
 die()  { echo "${RED}✗ $*${RST}" >&2; exit 1; }
 
 # ---- Pre-flight -------------------------------------------------------------
-command -v virt-install >/dev/null || die "virt-install not found (dnf install virt-install)"
+command -v qemu-system-x86_64 >/dev/null || die "qemu-system-x86_64 not found (dnf install qemu-system-x86)"
+command -v qemu-img >/dev/null || die "qemu-img not found (dnf install qemu-img)"
 command -v cloud-localds >/dev/null || die "cloud-localds not found (dnf install cloud-utils)"
-command -v passt >/dev/null || die "passt not found (dnf install passt passt-selinux)"
-[[ -x /usr/libexec/libvirt-ssh-proxy ]] || die "libvirt-ssh-proxy not found (dnf install libvirt-ssh-proxy)"
+[[ -r /dev/kvm && -w /dev/kvm ]] || die "/dev/kvm not accessible — cannot use KVM acceleration"
 [[ -f "$SSH_PUBKEY" ]] || die "no SSH public key at $SSH_PUBKEY — generate one: ssh-keygen -t ed25519"
-virsh dominfo "$VM_NAME" >/dev/null 2>&1 && \
-  die "domain '$VM_NAME' already exists — run ./destroy-vm.sh $VM_NAME first"
+
+if [[ -f "$PIDFILE" ]] && kill -0 "$(cat "$PIDFILE" 2>/dev/null)" 2>/dev/null; then
+  die "a qemu for '$VM_NAME' is already running (pid $(cat "$PIDFILE")) — run ./destroy-vm.sh $VM_NAME first"
+fi
 
 mkdir -p "$CACHE_DIR"
 
@@ -78,12 +83,8 @@ ok "base image present: $CACHE_DIR/$BASE_IMG"
 
 # ---- Per-VM overlay disk ----------------------------------------------------
 step "creating ${DISK_GB}G overlay disk for $VM_NAME"
-OVERLAY="$CACHE_DIR/${VM_NAME}.qcow2"
-# libvirt's dynamic ownership chowns disks to the qemu user while a domain runs,
-# so a prior (even failed) boot can leave a qemu-owned overlay/seed that this
-# unprivileged user cannot overwrite. We own the directory, so we can still
-# delete them; clear both before recreating, making re-provision idempotent.
-rm -f "$OVERLAY" "$CACHE_DIR/${VM_NAME}-seed.img"
+# Idempotent: clear a prior (even failed) run's overlay/seed before recreating.
+rm -f "$OVERLAY" "$SEED"
 qemu-img create -f qcow2 -F qcow2 -b "$CACHE_DIR/$BASE_IMG" "$OVERLAY" "${DISK_GB}G"
 ok "overlay: $OVERLAY"
 
@@ -94,38 +95,34 @@ TMP_USERDATA="$(mktemp)"
 sed -e "s|__HOSTNAME__|${VM_NAME}|g" \
     -e "s|__SSH_PUBKEY__|${PUBKEY_CONTENT}|g" \
     cloud-init/user-data.tmpl > "$TMP_USERDATA"
-SEED="$CACHE_DIR/${VM_NAME}-seed.img"
 cloud-localds "$SEED" "$TMP_USERDATA" cloud-init/meta-data
 rm -f "$TMP_USERDATA"
 ok "seed: $SEED"
 
-# ---- Boot the domain --------------------------------------------------------
-# Networking is passt (user-mode): the guest's traffic leaves through ordinary
-# unprivileged sockets on the host, so no bridge, NAT chain, IP forwarding or
-# firewall rule is involved and the host's firewall (Docker's FORWARD DROP
-# included) cannot interfere. ssh goes over AF_VSOCK via libvirt's ssh proxy;
-# the guest's systemd (>= 256) starts sshd on vsock by itself:
-#   ./lab-ssh.sh <vm>   (ssh -F <generated config> <vm>)
-# This is the lgtm-systems-programming lab's proven transport on Fedora 44.
-step "starting domain $VM_NAME ($VCPUS vCPU / ${RAM_MB}MB / ${DISK_GB}G), passt networking, ssh over vsock"
-virt-install \
-  --name "$VM_NAME" \
-  --memory "$RAM_MB" \
-  --vcpus "$VCPUS" \
-  --cpu host-passthrough \
-  --import \
-  --disk "path=$OVERLAY,format=qcow2,bus=virtio" \
-  --disk "path=$SEED,device=cdrom" \
-  --os-variant fedora-unknown \
-  --network "type=user,backend.type=passt,model=virtio" \
-  --vsock cid.auto=yes \
-  --graphics none \
-  --noautoconsole
+# ---- Boot the guest (direct qemu, daemonized) -------------------------------
+step "booting $VM_NAME ($VCPUS vCPU / ${RAM_MB}MB / ${DISK_GB}G), SLIRP user-net, ssh on 127.0.0.1:${SSH_FWD_PORT}"
+: > "$CONSOLE_LOG"
+rm -f "$QMP_SOCK" "$PIDFILE"
+qemu-system-x86_64 \
+  -name "$VM_NAME" \
+  -machine q35,accel=kvm \
+  -cpu host \
+  -smp "$VCPUS" \
+  -m "$RAM_MB" \
+  -drive file="$OVERLAY",if=virtio,format=qcow2 \
+  -drive file="$SEED",media=cdrom \
+  -nic user,model=virtio-net-pci,hostfwd=tcp:127.0.0.1:"${SSH_FWD_PORT}"-:22 \
+  -display none \
+  -serial file:"$CONSOLE_LOG" \
+  -qmp unix:"$QMP_SOCK",server=on,wait=off \
+  -pidfile "$PIDFILE" \
+  -daemonize
 
-ssh-keygen -q -f "$CACHE_DIR/known_hosts" -R "qemu:system/$VM_NAME" >/dev/null 2>&1 || true
-ok "domain $VM_NAME created"
+# A fresh guest presents a new host key on the forwarded port; drop any stale one.
+ssh-keygen -q -f "$CACHE_DIR/known_hosts" -R "[127.0.0.1]:${SSH_FWD_PORT}" >/dev/null 2>&1 || true
+ok "guest $VM_NAME booting (pid $(cat "$PIDFILE" 2>/dev/null))"
 echo
-echo "Wait for cloud-init, then confirm it's ready (expect 'lab-ready: READY'):"
-echo "    ./lab-ssh.sh $VM_NAME cat /var/log/lab-ready"
-echo "then snapshot the tooled baseline:"
-echo "    ./snapshot-vm.sh $VM_NAME"
+echo "Watch it come up (full boot + cloud-init output):"
+echo "    tail -f $CONSOLE_LOG"
+echo "Wait for ssh, then confirm readiness (expect 'lab-ready: READY'):"
+echo "    ./lab-ssh.sh $VM_NAME --wait && ./lab-ssh.sh $VM_NAME cat /var/log/lab-ready"
