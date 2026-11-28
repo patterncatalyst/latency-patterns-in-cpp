@@ -92,16 +92,17 @@ rm -f "$TMP_USERDATA"
 ok "seed: $SEED"
 
 # ---- Boot the domain --------------------------------------------------------
-# Networking is qemu user-mode (SLIRP via libslirp): the guest's traffic leaves
-# through ordinary unprivileged sockets on the host, so no bridge, NAT chain,
-# IP forwarding or firewall rule is involved and the host's firewall (Docker's
-# FORWARD DROP included) cannot interfere. The guest gets 10.0.2.15 with a
-# working default route and DNS from SLIRP's built-in services, so dnf reaches
-# the Fedora mirrors. ssh reaches the guest through a hostfwd on host loopback:
-#   host 127.0.0.1:${SSH_FWD_PORT} -> guest:22  (./lab-ssh.sh <vm>)
+# Networking is libvirt's user-mode interface (SLIRP via libslirp): the guest's
+# traffic leaves through ordinary unprivileged sockets on the host, so no bridge,
+# NAT chain, IP forwarding or firewall rule is involved and the host's firewall
+# (Docker's FORWARD DROP included) cannot interfere. The guest gets 10.0.2.15
+# with a working default route and DNS from SLIRP's built-in services, so dnf
+# reaches the Fedora mirrors. A libvirt <portForward> maps host loopback to the
+# guest's sshd:   host 127.0.0.1:${SSH_FWD_PORT} -> guest:22  (./lab-ssh.sh <vm>)
 # passt was the original transport, but on this host passt handed the guest no
-# IPv4 default route (dnf then hung), so the lab uses the deterministic SLIRP
-# user-net + hostfwd instead. Everything stays unprivileged; no host change.
+# IPv4 default route (dnf then hung), so the lab uses SLIRP user-net instead.
+# Letting libvirt own the interface (not a raw -device) keeps q35 PCI allocation
+# correct. Everything stays unprivileged; no host change.
 SSH_FWD_PORT="${SSH_FWD_PORT:-2222}"
 step "starting domain $VM_NAME ($VCPUS vCPU / ${RAM_MB}MB / ${DISK_GB}G), qemu user-net, ssh on 127.0.0.1:${SSH_FWD_PORT}"
 virt-install \
@@ -113,8 +114,7 @@ virt-install \
   --disk "path=$OVERLAY,format=qcow2,bus=virtio" \
   --disk "path=$SEED,device=cdrom" \
   --os-variant fedora-unknown \
-  --network none \
-  --qemu-commandline="-netdev user,id=lab0,hostfwd=tcp:127.0.0.1:${SSH_FWD_PORT}-:22 -device virtio-net-pci,netdev=lab0" \
+  --network "type=user,model.type=virtio,portForward0.proto=tcp,portForward0.address=127.0.0.1,portForward0.range0.start=${SSH_FWD_PORT},portForward0.range0.to=22" \
   --graphics none \
   --noautoconsole
 
