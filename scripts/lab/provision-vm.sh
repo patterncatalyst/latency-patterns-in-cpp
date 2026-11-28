@@ -92,12 +92,18 @@ rm -f "$TMP_USERDATA"
 ok "seed: $SEED"
 
 # ---- Boot the domain --------------------------------------------------------
-# Networking is passt (user-mode): the guest's traffic leaves through ordinary
-# unprivileged sockets on the host, so no bridge, NAT, forwarding or firewall
-# rule is involved and the host's firewall (Docker's FORWARD DROP included)
-# cannot interfere. ssh goes over AF_VSOCK via libvirt's ssh proxy:
-#   ./lab-ssh.sh <vm>   (ssh -F <generated config> <vm>)
-step "starting domain $VM_NAME ($VCPUS vCPU / ${RAM_MB}MB / ${DISK_GB}G), passt networking, ssh over vsock"
+# Networking is qemu user-mode (SLIRP via libslirp): the guest's traffic leaves
+# through ordinary unprivileged sockets on the host, so no bridge, NAT chain,
+# IP forwarding or firewall rule is involved and the host's firewall (Docker's
+# FORWARD DROP included) cannot interfere. The guest gets 10.0.2.15 with a
+# working default route and DNS from SLIRP's built-in services, so dnf reaches
+# the Fedora mirrors. ssh reaches the guest through a hostfwd on host loopback:
+#   host 127.0.0.1:${SSH_FWD_PORT} -> guest:22  (./lab-ssh.sh <vm>)
+# passt was the original transport, but on this host passt handed the guest no
+# IPv4 default route (dnf then hung), so the lab uses the deterministic SLIRP
+# user-net + hostfwd instead. Everything stays unprivileged; no host change.
+SSH_FWD_PORT="${SSH_FWD_PORT:-2222}"
+step "starting domain $VM_NAME ($VCPUS vCPU / ${RAM_MB}MB / ${DISK_GB}G), qemu user-net, ssh on 127.0.0.1:${SSH_FWD_PORT}"
 virt-install \
   --name "$VM_NAME" \
   --memory "$RAM_MB" \
@@ -107,15 +113,15 @@ virt-install \
   --disk "path=$OVERLAY,format=qcow2,bus=virtio" \
   --disk "path=$SEED,device=cdrom" \
   --os-variant fedora-unknown \
-  --network "type=user,backend.type=passt,model=virtio" \
-  --vsock cid.auto=yes \
+  --network none \
+  --qemu-commandline="-netdev user,id=lab0,hostfwd=tcp:127.0.0.1:${SSH_FWD_PORT}-:22 -device virtio-net-pci,netdev=lab0" \
   --graphics none \
   --noautoconsole
 
-ssh-keygen -q -f "$CACHE_DIR/known_hosts" -R "qemu:system/$VM_NAME" >/dev/null 2>&1 || true
+ssh-keygen -q -f "$CACHE_DIR/known_hosts" -R "[127.0.0.1]:${SSH_FWD_PORT}" >/dev/null 2>&1 || true
 ok "domain $VM_NAME created"
 echo
-echo "Wait for cloud-init, then confirm it's ready (expect 'BTF: present'):"
+echo "Wait for cloud-init, then confirm it's ready (expect 'lab-ready: READY'):"
 echo "    ./lab-ssh.sh $VM_NAME cat /var/log/lab-ready"
 echo "then snapshot the tooled baseline:"
 echo "    ./snapshot-vm.sh $VM_NAME"

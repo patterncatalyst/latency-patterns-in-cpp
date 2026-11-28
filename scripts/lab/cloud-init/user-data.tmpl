@@ -29,42 +29,18 @@ package_update: true
 # toolchain, no containers, no two-host networking tools — those belonged to
 # the upstream kernel-tooling lab this was copied from, not to this chapter.
 packages:
-  - openssh-server       # sshd; the lab reaches the guest over AF_VSOCK (below)
+  - openssh-server       # sshd on TCP:22; the lab reaches it via a host-loopback
+                         # qemu user-net hostfwd (127.0.0.1:2222 -> guest:22)
   - realtime-tests       # ships cyclictest, hwlatdetect, etc. (NOT rt-tests)
   - libstdc++             # C++ runtime for the shipped harness binary
   - jq
   - tar
   - git
 
-# --- ssh over AF_VSOCK --------------------------------------------------------
-# The lab reaches the guest over vsock (no guest IP, no host port, no host
-# firewall change — see references/vm-lab.md). systemd 256+ ships a generator
-# that is supposed to start sshd on vsock by itself, but it does not fire
-# reliably on the Fedora 45 Cloud image, so this defines the socket explicitly.
-# A per-connection socket (Accept=yes) spawns one sshd -i per connection, which
-# is what libvirt-ssh-proxy on the host connects to.
-write_files:
-  - path: /etc/systemd/system/sshd-vsock.socket
-    permissions: '0644'
-    content: |
-      [Unit]
-      Description=SSH over AF_VSOCK (lab access)
-      [Socket]
-      ListenStream=vsock::22
-      Accept=yes
-      [Install]
-      WantedBy=sockets.target
-  - path: /etc/systemd/system/[email protected]
-    permissions: '0644'
-    content: |
-      [Unit]
-      Description=SSH per-connection server over vsock
-      After=sshd-keygen.target
-      Wants=sshd-keygen.target
-      [Service]
-      ExecStart=-/usr/sbin/sshd -i
-      StandardInput=socket
-      StandardError=journal
+# The guest's default sshd listens on TCP 0.0.0.0:22; provision-vm.sh forwards a
+# host loopback port to it (qemu user-net hostfwd). No vsock, no guest IP exposed
+# off the host, no host firewall change. See references/vm-lab.md and the network
+# note in provision-vm.sh for why this host uses SLIRP user-net, not passt.
 
 # The realtime kernel is NOT in this list. Fedora ships no kernel-rt in its
 # base/updates repos (confirmed empty via `dnf search kernel-rt` /
@@ -86,11 +62,6 @@ write_files:
 # dependency) installs it lazily, then re-snapshot 'lab-ready' to bake it in.
 
 runcmd:
-  # Bring up sshd on vsock so the host's libvirt-ssh-proxy can reach the guest.
-  # Generate host keys first (image may ship none), then enable the socket.
-  - [ bash, -c, "command -v sshd-keygen >/dev/null 2>&1 && sshd-keygen || ssh-keygen -A" ]
-  - [ systemctl, daemon-reload ]
-  - [ systemctl, enable, --now, sshd-vsock.socket ]
   # Attempt the realtime kernel install from the Fedora kernel-vanilla COPR.
   # Never let a failure here abort the rest of cloud-init (|| true); the
   # readiness probe below reports the outcome so a guest that never got an RT
