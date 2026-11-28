@@ -76,6 +76,11 @@ ok "base image present: $CACHE_DIR/$BASE_IMG"
 # ---- Per-VM overlay disk ----------------------------------------------------
 step "creating ${DISK_GB}G overlay disk for $VM_NAME"
 OVERLAY="$CACHE_DIR/${VM_NAME}.qcow2"
+# libvirt's dynamic ownership chowns disks to the qemu user while a domain runs,
+# so a prior (even failed) boot can leave a qemu-owned overlay/seed that this
+# unprivileged user cannot overwrite. We own the directory, so we can still
+# delete them; clear both before recreating, making re-provision idempotent.
+rm -f "$OVERLAY" "$CACHE_DIR/${VM_NAME}-seed.img"
 qemu-img create -f qcow2 -F qcow2 -b "$CACHE_DIR/$BASE_IMG" "$OVERLAY" "${DISK_GB}G"
 ok "overlay: $OVERLAY"
 
@@ -92,17 +97,15 @@ rm -f "$TMP_USERDATA"
 ok "seed: $SEED"
 
 # ---- Boot the domain --------------------------------------------------------
-# Networking is libvirt's user-mode interface (SLIRP via libslirp): the guest's
+# Networking is libvirt's user-mode interface with the passt backend: the guest's
 # traffic leaves through ordinary unprivileged sockets on the host, so no bridge,
 # NAT chain, IP forwarding or firewall rule is involved and the host's firewall
-# (Docker's FORWARD DROP included) cannot interfere. The guest gets 10.0.2.15
-# with a working default route and DNS from SLIRP's built-in services, so dnf
-# reaches the Fedora mirrors. A libvirt <portForward> maps host loopback to the
-# guest's sshd:   host 127.0.0.1:${SSH_FWD_PORT} -> guest:22  (./lab-ssh.sh <vm>)
-# passt was the original transport, but on this host passt handed the guest no
-# IPv4 default route (dnf then hung), so the lab uses SLIRP user-net instead.
-# Letting libvirt own the interface (not a raw -device) keeps q35 PCI allocation
-# correct. Everything stays unprivileged; no host change.
+# (Docker's FORWARD DROP included) cannot interfere. A libvirt <portForward> maps
+# host loopback to the guest's sshd (this host's libvirt only allows portForward
+# with the passt backend, not SLIRP):
+#   host 127.0.0.1:${SSH_FWD_PORT} -> guest:22   (./lab-ssh.sh <vm>)
+# portForward is L4 host->guest, so ssh works even before the guest's own default
+# route is up. Everything stays unprivileged; no host change.
 SSH_FWD_PORT="${SSH_FWD_PORT:-2222}"
 step "starting domain $VM_NAME ($VCPUS vCPU / ${RAM_MB}MB / ${DISK_GB}G), qemu user-net, ssh on 127.0.0.1:${SSH_FWD_PORT}"
 virt-install \
@@ -114,7 +117,7 @@ virt-install \
   --disk "path=$OVERLAY,format=qcow2,bus=virtio" \
   --disk "path=$SEED,device=cdrom" \
   --os-variant fedora-unknown \
-  --network "type=user,model.type=virtio,portForward0.proto=tcp,portForward0.address=127.0.0.1,portForward0.range0.start=${SSH_FWD_PORT},portForward0.range0.to=22" \
+  --network "type=user,backend.type=passt,model.type=virtio,portForward0.proto=tcp,portForward0.address=127.0.0.1,portForward0.range0.start=${SSH_FWD_PORT},portForward0.range0.to=22" \
   --graphics none \
   --noautoconsole
 
