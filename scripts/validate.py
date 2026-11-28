@@ -69,11 +69,16 @@ def _load_scrub_module():
 
 
 # RFC 5737 documentation ranges: reserved for examples, identical in every
-# doc that uses them, so they name no machine.
+# doc that uses them, so they name no machine. Plus qemu's user-mode (SLIRP)
+# default network: the Ch10 lab boots the guest with -nic user, where qemu
+# always hands out 10.0.2.0/24 (gateway 10.0.2.2, DNS 10.0.2.3, guest
+# 10.0.2.15). Those are fixed qemu constants on every machine, not this host's
+# addressing, so the lab scripts naming them leaks nothing.
 _DOCUMENTATION_NETS = (
     ipaddress.ip_network("192.0.2.0/24"),
     ipaddress.ip_network("198.51.100.0/24"),
     ipaddress.ip_network("203.0.113.0/24"),
+    ipaddress.ip_network("10.0.2.0/24"),
 )
 
 

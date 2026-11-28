@@ -72,6 +72,12 @@ low-severity items into r01 before the work they touch:
 - **CLAUDE.md voice-scanner false positive (cosmetic).** The voice scanner
   flags CLAUDE.md's own list of banned reassurance words. No prose fix; add a
   scanner ignore for CLAUDE.md if the noise is bothersome.
+- **Reader-facing "verification status" sections (r08 sweep).** Owner asked
+  (2026-11-27) to remove the verification/verified section from the end of each
+  shipped reader chapter; the reader does not need it. House rule is to bank
+  verification status in `_plans`, not on the reader page. Do this as one
+  consistent pass across all shipped chapters in r08 (polish). New chapters from
+  r06 on must not add the footer in the first place (Ch10 does not).
 
 r01 status: the pages.yml PR-safe split, the per-lane sanitizer toolchain,
 and the new `ci.yml` summary check (items 1-3) shipped in r01. Chapter
