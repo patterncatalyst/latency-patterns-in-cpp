@@ -39,13 +39,16 @@ RAM_MB="${RAM_MB:-4096}"
 DISK_GB="${DISK_GB:-20}"
 SSH_PUBKEY="${SSH_PUBKEY:-$HOME/.ssh/id_ed25519.pub}"
 
-# Fedora Cloud Base. Pinned to match this host's glibc (Fedora 45); bump
-# deliberately and re-verify BASE_IMG at BASE_URL before changing FEDORA_VER.
-FEDORA_VER="${FEDORA_VER:-45}"
+# Fedora Cloud Base. Pinned to Fedora 44, the version the lgtm-systems-programming
+# VM lab was validated on (passt + ssh-over-vsock both work there). Fedora 45's
+# cloud image diverged on exactly those two (vsock-ssh auto-start and passt IPv4),
+# so this stays on the proven 44. The shipped C++ binary is built fully static
+# (see examples/10-taming-the-host/demo.sh) so the guest's older glibc does not
+# matter. Re-verify BASE_IMG at BASE_URL before bumping FEDORA_VER.
+FEDORA_VER="${FEDORA_VER:-44}"
 BASE_URL="https://download.fedoraproject.org/pub/fedora/linux/releases/${FEDORA_VER}/Cloud/x86_64/images"
-# Confirmed present at BASE_URL via `curl -sI` on 2026-11-27 (302 -> mirror ->
-# 200, Content-Length 606732288). Re-verify before bumping FEDORA_VER.
-BASE_IMG="${BASE_IMG:-Fedora-Cloud-Base-Generic-${FEDORA_VER}-1.4.x86_64.qcow2}"
+# Confirmed present at BASE_URL via `curl -sI` on 2026-11-28 (HTTP 200).
+BASE_IMG="${BASE_IMG:-Fedora-Cloud-Base-Generic-${FEDORA_VER}-1.7.x86_64.qcow2}"
 CACHE_DIR="${LAB_CACHE:-$HOME/${LAB_PREFIX}-lab}"
 
 RED=$'\033[0;31m'; GRN=$'\033[0;32m'; CYN=$'\033[0;36m'; YLW=$'\033[1;33m'; RST=$'\033[0m'
@@ -97,17 +100,14 @@ rm -f "$TMP_USERDATA"
 ok "seed: $SEED"
 
 # ---- Boot the domain --------------------------------------------------------
-# Networking is libvirt's user-mode interface with the passt backend: the guest's
-# traffic leaves through ordinary unprivileged sockets on the host, so no bridge,
-# NAT chain, IP forwarding or firewall rule is involved and the host's firewall
-# (Docker's FORWARD DROP included) cannot interfere. A libvirt <portForward> maps
-# host loopback to the guest's sshd (this host's libvirt only allows portForward
-# with the passt backend, not SLIRP):
-#   host 127.0.0.1:${SSH_FWD_PORT} -> guest:22   (./lab-ssh.sh <vm>)
-# portForward is L4 host->guest, so ssh works even before the guest's own default
-# route is up. Everything stays unprivileged; no host change.
-SSH_FWD_PORT="${SSH_FWD_PORT:-2222}"
-step "starting domain $VM_NAME ($VCPUS vCPU / ${RAM_MB}MB / ${DISK_GB}G), qemu user-net, ssh on 127.0.0.1:${SSH_FWD_PORT}"
+# Networking is passt (user-mode): the guest's traffic leaves through ordinary
+# unprivileged sockets on the host, so no bridge, NAT chain, IP forwarding or
+# firewall rule is involved and the host's firewall (Docker's FORWARD DROP
+# included) cannot interfere. ssh goes over AF_VSOCK via libvirt's ssh proxy;
+# the guest's systemd (>= 256) starts sshd on vsock by itself:
+#   ./lab-ssh.sh <vm>   (ssh -F <generated config> <vm>)
+# This is the lgtm-systems-programming lab's proven transport on Fedora 44.
+step "starting domain $VM_NAME ($VCPUS vCPU / ${RAM_MB}MB / ${DISK_GB}G), passt networking, ssh over vsock"
 virt-install \
   --name "$VM_NAME" \
   --memory "$RAM_MB" \
@@ -117,11 +117,12 @@ virt-install \
   --disk "path=$OVERLAY,format=qcow2,bus=virtio" \
   --disk "path=$SEED,device=cdrom" \
   --os-variant fedora-unknown \
-  --network "type=user,backend.type=passt,model.type=virtio,portForward0.proto=tcp,portForward0.address=127.0.0.1,portForward0.range0.start=${SSH_FWD_PORT},portForward0.range0.to=22" \
+  --network "type=user,backend.type=passt,model=virtio" \
+  --vsock cid.auto=yes \
   --graphics none \
   --noautoconsole
 
-ssh-keygen -q -f "$CACHE_DIR/known_hosts" -R "[127.0.0.1]:${SSH_FWD_PORT}" >/dev/null 2>&1 || true
+ssh-keygen -q -f "$CACHE_DIR/known_hosts" -R "qemu:system/$VM_NAME" >/dev/null 2>&1 || true
 ok "domain $VM_NAME created"
 echo
 echo "Wait for cloud-init, then confirm it's ready (expect 'lab-ready: READY'):"
