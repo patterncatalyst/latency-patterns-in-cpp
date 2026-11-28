@@ -1,15 +1,17 @@
 #!/usr/bin/env bash
-# revert-vm.sh — restore a lab guest to a snapshot (default: lab-ready).
-#   ./revert-vm.sh myproject-target                 # revert to "lab-ready"
-#   ./revert-vm.sh myproject-target clean-updated   # revert to a named snapshot
+# revert-vm.sh — restore a direct-qemu lab guest to a snapshot (default: lab-ready).
+#   ./revert-vm.sh lowlat-target                 # revert to "lab-ready"
+#   ./revert-vm.sh lowlat-target clean-updated   # revert to a named snapshot
 #
-# Use this to undo destructive/offensive demos, or to get back to a clean tooled
-# baseline. Reverting to a running-state snapshot restores it running.
+# Uses QMP loadvm to roll the running guest back to an internal snapshot taken by
+# ./snapshot-vm.sh. Use it to undo a destructive step instead of re-provisioning.
 set -euo pipefail
-export LIBVIRT_DEFAULT_URI="${LIBVIRT_DEFAULT_URI:-qemu:///system}"
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 VM="${1:?usage: revert-vm.sh <vm-name> [snapshot-name]}"
 SNAP="${2:-lab-ready}"
-virsh snapshot-info "$VM" "$SNAP" >/dev/null 2>&1 \
-  || { echo "no snapshot '$SNAP' on $VM — list with: virsh snapshot-list $VM" >&2; exit 1; }
-virsh snapshot-revert "$VM" "$SNAP"
-echo "$VM reverted to snapshot '$SNAP'"
+reply="$("$SCRIPT_DIR/qmp-send.sh" "$VM" \
+  "{\"execute\":\"human-monitor-command\",\"arguments\":{\"command-line\":\"loadvm $SNAP\"}}")"
+case "$reply" in
+  *'"error"'*) echo "revert failed: $reply" >&2; exit 1 ;;
+  *) echo "$VM reverted to snapshot '$SNAP'" ;;
+esac

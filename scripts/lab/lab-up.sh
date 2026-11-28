@@ -1,27 +1,29 @@
 #!/usr/bin/env bash
-# lab-up.sh — start the lab guests and wait until ssh over vsock answers.
+# lab-up.sh — (re)start the direct-qemu lab guest and wait until ssh answers.
 #   export LAB_PREFIX=myproject
 #   ./lab-up.sh
 #
-# Starts <prefix>-target and <prefix>-peer if defined but not running, then waits
-# for sshd over vsock. If a guest isn't defined yet, it tells you to provision it.
+# If the guest's qemu is already running, does nothing but wait for ssh. If it was
+# shut down (./lab-down.sh), relaunches it on its existing overlay disk (state
+# preserved) via provision-vm.sh RELAUNCH=1. If it was never provisioned, says so.
 set -euo pipefail
-export LIBVIRT_DEFAULT_URI="${LIBVIRT_DEFAULT_URI:-qemu:///system}"
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 LAB_PREFIX="${LAB_PREFIX:-lowlat}"
-TARGET="${TARGET_VM:-${LAB_PREFIX}-target}"; PEER="${PEER_VM:-${LAB_PREFIX}-peer}"
+CACHE_DIR="${LAB_CACHE:-$HOME/${LAB_PREFIX}-lab}"
+VM="${TARGET_VM:-${LAB_PREFIX}-target}"
+PIDFILE="$CACHE_DIR/${VM}.pid"
+OVERLAY="$CACHE_DIR/${VM}.qcow2"
 
-for VM in "$TARGET" "$PEER"; do
-  if ! virsh dominfo "$VM" >/dev/null 2>&1; then
-    echo "skip $VM (not defined — provision it: $SCRIPT_DIR/provision-vm.sh $VM)" >&2
-    continue
-  fi
-  state="$(virsh domstate "$VM" 2>/dev/null || echo unknown)"
-  if [ "$state" = "running" ]; then echo "$VM already running"; else echo "starting $VM"; virsh start "$VM" >/dev/null 2>&1 || true; fi
-done
+pid="$(cat "$PIDFILE" 2>/dev/null || true)"
+if [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null; then
+  echo "$VM already running (pid $pid)"
+elif [ -f "$OVERLAY" ]; then
+  echo "relaunching $VM on its existing disk ..."
+  RELAUNCH=1 "$SCRIPT_DIR/provision-vm.sh" "$VM"
+else
+  echo "$VM not provisioned — run: $SCRIPT_DIR/provision-vm.sh $VM" >&2
+  exit 1
+fi
 
-echo "waiting for ssh over vsock ..." >&2
-for VM in "$TARGET" "$PEER"; do
-  virsh dominfo "$VM" >/dev/null 2>&1 || continue
-  if "$SCRIPT_DIR/lab-ssh.sh" "$VM" --wait; then echo "$VM: $SCRIPT_DIR/lab-ssh.sh $VM"; fi
-done
+echo "waiting for ssh ..." >&2
+"$SCRIPT_DIR/lab-ssh.sh" "$VM" --wait && echo "$VM: $SCRIPT_DIR/lab-ssh.sh $VM"
