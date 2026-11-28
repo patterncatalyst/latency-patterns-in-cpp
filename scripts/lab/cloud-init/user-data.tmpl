@@ -29,11 +29,42 @@ package_update: true
 # toolchain, no containers, no two-host networking tools — those belonged to
 # the upstream kernel-tooling lab this was copied from, not to this chapter.
 packages:
+  - openssh-server       # sshd; the lab reaches the guest over AF_VSOCK (below)
   - realtime-tests       # ships cyclictest, hwlatdetect, etc. (NOT rt-tests)
   - libstdc++             # C++ runtime for the shipped harness binary
   - jq
   - tar
   - git
+
+# --- ssh over AF_VSOCK --------------------------------------------------------
+# The lab reaches the guest over vsock (no guest IP, no host port, no host
+# firewall change — see references/vm-lab.md). systemd 256+ ships a generator
+# that is supposed to start sshd on vsock by itself, but it does not fire
+# reliably on the Fedora 45 Cloud image, so this defines the socket explicitly.
+# A per-connection socket (Accept=yes) spawns one sshd -i per connection, which
+# is what libvirt-ssh-proxy on the host connects to.
+write_files:
+  - path: /etc/systemd/system/sshd-vsock.socket
+    permissions: '0644'
+    content: |
+      [Unit]
+      Description=SSH over AF_VSOCK (lab access)
+      [Socket]
+      ListenStream=vsock::22
+      Accept=yes
+      [Install]
+      WantedBy=sockets.target
+  - path: /etc/systemd/system/[email protected]
+    permissions: '0644'
+    content: |
+      [Unit]
+      Description=SSH per-connection server over vsock
+      After=sshd-keygen.target
+      Wants=sshd-keygen.target
+      [Service]
+      ExecStart=-/usr/sbin/sshd -i
+      StandardInput=socket
+      StandardError=journal
 
 # The realtime kernel is NOT in this list. Fedora ships no kernel-rt in its
 # base/updates repos (confirmed empty via `dnf search kernel-rt` /
@@ -55,6 +86,11 @@ packages:
 # dependency) installs it lazily, then re-snapshot 'lab-ready' to bake it in.
 
 runcmd:
+  # Bring up sshd on vsock so the host's libvirt-ssh-proxy can reach the guest.
+  # Generate host keys first (image may ship none), then enable the socket.
+  - [ bash, -c, "command -v sshd-keygen >/dev/null 2>&1 && sshd-keygen || ssh-keygen -A" ]
+  - [ systemctl, daemon-reload ]
+  - [ systemctl, enable, --now, sshd-vsock.socket ]
   # Attempt the realtime kernel install from the Fedora kernel-vanilla COPR.
   # Never let a failure here abort the rest of cloud-init (|| true); the
   # readiness probe below reports the outcome so a guest that never got an RT
@@ -66,7 +102,10 @@ runcmd:
   - [ bash, -c, "umask 022; : > /var/log/lab-ready; if command -v cyclictest >/dev/null 2>&1; then echo 'cyclictest: present' >> /var/log/lab-ready; else echo 'cyclictest: MISSING' >> /var/log/lab-ready; fi" ]
   - [ bash, -c, "if rpm -q kernel-rt-core >/dev/null 2>&1; then echo 'kernel-rt: present (not default boot — see tune-vm.sh)' >> /var/log/lab-ready; else echo 'kernel-rt: MISSING (see /var/log/lab-rt-kernel-install.log)' >> /var/log/lab-ready; fi" ]
   - [ bash, -c, "uname -r >> /var/log/lab-ready" ]
-  - [ bash, -c, "if grep -q 'cyclictest: present' /var/log/lab-ready && grep -q 'kernel-rt: present' /var/log/lab-ready; then echo 'lab-ready: READY' >> /var/log/lab-ready; else echo 'lab-ready: INCOMPLETE' >> /var/log/lab-ready; fi" ]
+  # READY keys on cyclictest, the only required tool. kernel-rt is an optional
+  # bonus (the COPR is often empty); its absence is the documented fallback to
+  # the stock-kernel isolation spine, not an incomplete guest. See tune-vm.sh.
+  - [ bash, -c, "if grep -q 'cyclictest: present' /var/log/lab-ready; then echo 'lab-ready: READY' >> /var/log/lab-ready; else echo 'lab-ready: INCOMPLETE' >> /var/log/lab-ready; fi" ]
   - [ bash, -c, "touch /var/lib/cloud/lab-provisioned" ]
 
 final_message: "lab guest __HOSTNAME__ is up after $UPTIME seconds"
