@@ -7,12 +7,12 @@
 namespace ch02 {
 
 // The arithmetic mean of a raw sample set. Kept outside measure::
-// LatencyRecorder for the same reason Chapter 1's compute_mean is (see
-// ch01::compute_mean): a mean is never a reported latency in this guide
-// (see CLAUDE.md, "Measurement discipline"). The one place it is allowed
-// to appear at all is as a labelled modelling input to Little's Law or
-// Amdahl's Law, which is this chapter, and this function exists to
-// compute exactly that input, never a result reported on its own.
+// LatencyRecorder for the same reason the distribution chapter's
+// compute_mean is (see ch01::compute_mean): a mean is never a reported
+// latency in this guide (see CLAUDE.md, "Measurement discipline"). The one
+// place it is allowed to appear at all is as a labelled modelling input to
+// Little's Law or Amdahl's Law, which is this chapter, and this function
+// exists to compute exactly that input, never a result reported on its own.
 //
 // Throws std::logic_error if samples is empty.
 [[nodiscard]] Sample compute_mean(const std::vector<Sample>& samples);

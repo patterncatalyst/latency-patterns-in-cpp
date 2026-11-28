@@ -8,8 +8,8 @@
 // (see CLAUDE.md, "Measurement discipline").
 //
 // Usage: ch02_latency_budget <results-dir> <scrub-script> [python3]
-//   Same contract as Chapter 0 and Chapter 1's examples: reads
-//   scripts/profile.sh's KEY=value lines from stdin.
+//   Same contract as the running example and the distribution chapter's
+//   examples: reads scripts/profile.sh's KEY=value lines from stdin.
 #include <spdlog/spdlog.h>
 
 #include <algorithm>
@@ -51,9 +51,9 @@ std::string read_profile_header(std::istream& in) {
     return header.str();
 }
 
-// Same ASCII histogram renderer as Chapter 0 and Chapter 1's examples (see
-// ch01's main.cpp for why this stays chapter-local rather than moving into
-// examples/_lib).
+// Same ASCII histogram renderer as the running example and the
+// distribution chapter's examples (see ch01's main.cpp for why this stays
+// chapter-local rather than moving into examples/_lib).
 std::string render_histogram(const Histogram& hist) {
     std::ostringstream out;
     const auto max_count = *std::ranges::max_element(hist.counts);
@@ -155,7 +155,7 @@ int main(int argc, char** argv) {
     const double deadline_us = deadline_s * 1e6;
     const double little_law_default_estimate =
         ch02::little_law_in_flight_estimate(config.parcels_per_second, deadline_s);
-    constexpr double loaded_arrival_rate_per_s = 2000.0;  // Chapter 1's stress-test arrival rate
+    constexpr double loaded_arrival_rate_per_s = 2000.0;  // distribution chapter's stress-test arrival rate
     const double little_law_loaded_estimate =
         ch02::little_law_in_flight_estimate(loaded_arrival_rate_per_s, deadline_s);
 

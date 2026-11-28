@@ -13,9 +13,9 @@
 
 namespace ch02 {
 
-// One stage's own measured span, in seconds. Same shape as Chapter 1's
-// Sample (see ch01::Sample): a raw duration, not yet fed into a
-// measure::LatencyRecorder.
+// One stage's own measured span, in seconds. Same shape as the
+// distribution chapter's Sample (see ch01::Sample): a raw duration, not
+// yet fed into a measure::LatencyRecorder.
 using Sample = std::chrono::duration<double>;
 
 // A chapter-local per-stage workload: the five callables LineSimulator
@@ -32,9 +32,10 @@ struct StageWorkloads {
 
 // Installs a real, timed workload on every one of the five stages and
 // records each stage's own cost as a separate lane. This is new relative
-// to Chapter 0 and Chapter 1: both of those left checkweigh, dimension,
-// label, and sort at the simulator's default (a no-op), because only the
-// scan stage's cost mattered to the question either chapter was asking.
+// to the running example and the distribution chapter: both of those left
+// checkweigh, dimension, label, and sort at the simulator's default (a
+// no-op), because only the scan stage's cost mattered to the question
+// either chapter was asking.
 // This chapter needs a real, measurable cost at every stage to say
 // anything concrete about where a latency budget goes.
 //

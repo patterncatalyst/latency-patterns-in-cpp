@@ -9,7 +9,7 @@
 //
 // Usage: ch01_latency_as_a_distribution <results-dir> <scrub-script> [python3]
 //   Reads scripts/profile.sh's KEY=value lines from stdin, same contract as
-//   Chapter 0's example (see scripts/profile.sh).
+//   the running example (see scripts/profile.sh).
 #include <spdlog/spdlog.h>
 
 #include <algorithm>
@@ -50,11 +50,12 @@ std::string read_profile_header(std::istream& in) {
     return header.str();
 }
 
-// Same ASCII histogram renderer as Chapter 0's example: one row per bucket,
+// Same ASCII histogram renderer as the running example: one row per bucket,
 // a bar scaled to the busiest bucket. Kept chapter-local rather than moved
-// into examples/_lib, the same call Chapter 0 made: it is a results-writing
-// convenience with two call sites so far, not shared measurement logic (see
-// CLAUDE.md, "Scope discipline" on keeping the harness capped).
+// into examples/_lib, the same call the running example made: it is a
+// results-writing convenience with two call sites so far, not shared
+// measurement logic (see CLAUDE.md, "Scope discipline" on keeping the
+// harness capped).
 std::string render_histogram(const Histogram& hist) {
     std::ostringstream out;
     const auto max_count = *std::ranges::max_element(hist.counts);
@@ -91,13 +92,13 @@ int main(int argc, char** argv) {
     fs::create_directories(results_dir);
     measure::ResultsDirScrubGuard scrub_guard(results_dir, scrub_script, python3);
 
-    // Same belt geometry as Chapter 0 (the budget is physical, see CLAUDE.md,
-    // "The spine"); what changes here is the workload and the arrival rate,
-    // not the line. parcels_per_second=2000 means the belt is scheduled to
-    // demand a parcel every 500us, well inside the stall duration below: the
-    // line is configured to run at a rate the scan stage cannot always keep
-    // up with, which is what makes the coordinated-omission correction have
-    // something real to correct.
+    // Same belt geometry as the running example (the budget is physical, see
+    // CLAUDE.md, "The spine"); what changes here is the workload and the
+    // arrival rate, not the line. parcels_per_second=2000 means the belt is
+    // scheduled to demand a parcel every 500us, well inside the stall
+    // duration below: the line is configured to run at a rate the scan
+    // stage cannot always keep up with, which is what makes the
+    // coordinated-omission correction have something real to correct.
     LineConfig config{};
     config.parcel_count = 5000;
     config.parcels_per_second = 2000.0;
