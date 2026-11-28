@@ -24,9 +24,10 @@ inline constexpr std::size_t ledger_window = 256;
 // (scan_key) and a result field (chute) sit right next to fields the scan
 // loop never reads: a human-facing origin label, a free-text note left by an
 // earlier handling exception, and a customer reference. None of the three
-// cold fields is a pointer or a heap buffer (Chapter 3 already measured what
-// a per-parcel heap allocation costs); each is a fixed-size inline blob, so
-// this struct's only new cost is its width, not what allocates it.
+// cold fields is a pointer or a heap buffer (eliminating work already
+// measured what a per-parcel heap allocation costs); each is a fixed-size
+// inline blob, so this struct's only new cost is its width, not what
+// allocates it.
 struct ParcelRecordBefore {
     std::uint64_t barcode = 0;              // hot: identity
     std::array<char, 64> origin_label{};    // cold

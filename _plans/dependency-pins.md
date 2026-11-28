@@ -90,3 +90,8 @@ library taken as a dependency for them.
 | Fedora Cloud Base image | Fedora-Cloud-Base-Generic-45-1.4.x86_64.qcow2 (Fedora 45) | MIT (Fedora distribution terms) | verified at the Fedora mirror 2026-11-27; the guest's base image, provisioned fresh per lab run, never reused across chapters |
 | realtime-tests (Fedora package, provides `cyclictest`) | Fedora 45 repository version | GPL-2.0-only | surveyed 2026-11-27; installed inside the guest only (`tune-vm.sh`), never on the host; provides the `cyclictest` binary this chapter's before/after scheduling-latency table is measured with |
 | kernel-rt / kernel-rt-core / kernel-rt-modules / kernel-rt-modules-extra (Fedora packages, attempted opportunistically) | latest available via the `@kernel-vanilla/stable` COPR | GPL-2.0-only | attempted by `tune-vm.sh` inside the guest only; Fedora ships no `kernel-rt` package in its own base or updates repositories, so this chapter reaches for the `@kernel-vanilla/stable` COPR instead, and that COPR's chroot can be empty for a given Fedora release, in which case the guest stays on its stock, non-`PREEMPT_RT` kernel and the chapter measures what that stock kernel's own `isolcpus`/`nohz_full`/`SCHED_FIFO`/`mlockall` capabilities can do (see the chapter's "Measure" section) |
+
+### Ch11: Catalog index
+
+Index-only, no runnable example and no `results/` directory: it reuses the
+other chapters' own measured numbers, so it adds no new dependency.

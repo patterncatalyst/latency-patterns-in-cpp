@@ -26,8 +26,9 @@ public:
 
     void on_decide(const line_simulator::Parcel& /*parcel*/,
                    line_simulator::Clock::time_point /*at*/) override {
-        // Not recorded; see Chapter 0's RecordingProbe for why the spine
-        // metric is the full sense-to-act span rather than either half.
+        // Not recorded; see the running example's RecordingProbe for why
+        // the spine metric is the full sense-to-act span rather than
+        // either half.
     }
 
     void on_act(const line_simulator::Parcel& parcel, line_simulator::Clock::time_point at) override {

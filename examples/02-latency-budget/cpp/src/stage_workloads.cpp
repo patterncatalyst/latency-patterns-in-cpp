@@ -18,9 +18,9 @@ constexpr double dimension_noise_scale_cm = 0.1;
 constexpr int scan_decode_iterations = 4000;
 
 // Advances a cheap, deterministic noise generator and returns a value in
-// [-1.0, 1.0), the same multiplicative-hash shape Chapter 1's decode cost
-// uses (see ch01::LoadedScanStage), reused here to stand in for sensor
-// noise instead of a barcode checksum.
+// [-1.0, 1.0), the same multiplicative-hash shape the distribution
+// chapter's decode cost uses (see ch01::LoadedScanStage), reused here to
+// stand in for sensor noise instead of a barcode checksum.
 double next_unit_noise(std::uint64_t& state) {
     state = (state * hash_multiplier) ^ (state >> hash_shift);
     return (static_cast<double>(state % 2001) / 1000.0) - 1.0;

@@ -12,8 +12,9 @@ metric: scan-to-divert, the time from sensing a parcel to acting on it.
 The running example is a parcel sortation line: a parcel moves through
 checkweigh, dimension, scan, label, and sort. The belt never waits for a slow
 consumer, so coordinated omission is physical here, not an abstraction.
-Chapters 5, 6, and 9 add a Rust lane next to the C++23 lane in a tabbed code
-block, where ownership changes what the technique has to prove. Chapter 10
+"Wait-free synchronization," "Exploiting concurrency," and "Asynchronous
+processing" add a Rust lane next to the C++23 lane in a tabbed code block,
+where ownership changes what the technique has to prove. "Taming the host"
 runs in a throwaway virtual machine; every other chapter runs unprivileged, on
 the host it is written on.
 
@@ -26,9 +27,9 @@ the host it is written on.
 | Eliminating Work | 4 | Zero-copy data layout |
 | Concurrency and Synchronization | 5 | Wait-free synchronization |
 | Concurrency and Synchronization | 6 | Exploiting concurrency |
-| Concurrency and Synchronization | 9 | Asynchronous processing |
 | Scaling and the Host | 7 | Caching |
 | Scaling and the Host | 8 | Shard-per-core partitioning |
+| Scaling and the Host | 9 | Asynchronous processing |
 | Scaling and the Host | 10 | Taming the host |
 | Scaling and the Host | 11 | Catalog index |
 

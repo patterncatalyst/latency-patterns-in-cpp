@@ -26,7 +26,7 @@ struct StallSchedule {
 // LineSimulator::set_stage_work(Stage::Scan, ...): overriding a stage skips
 // the simulator's own default_stage_work, including its probe calls (see
 // line_simulator.hpp's set_scan_to_divert_probe doc comment), so this type
-// drives sense/decide/act itself, in the same order Chapter 0's
+// drives sense/decide/act itself, in the same order the running example's
 // RecordingProbe expects them.
 //
 // The belt does not know or care that this stage sometimes stalls: the next
@@ -52,10 +52,10 @@ public:
         // manifest cross-checks a real scanner's decode pass performs, plus
         // a dimensional-weight check (length x width x height / 5000, the
         // courier-industry volumetric-weight formula) that routes an
-        // oversize-for-its-weight parcel to its own chute. Chapter 3
-        // ("eliminating work") is what later replaces a decode like this
-        // with a precomputed lookup; this chapter's point is only that the
-        // decode has a real, measurable, non-zero cost.
+        // oversize-for-its-weight parcel to its own chute. Eliminating work
+        // is what later replaces a decode like this with a precomputed
+        // lookup; this chapter's point is only that the decode has a real,
+        // measurable, non-zero cost.
         std::uint64_t checksum = parcel.barcode;
         for (int i = 0; i < decode_iterations; ++i) {
             checksum = (checksum * hash_multiplier) ^ (checksum >> hash_shift);

@@ -8,8 +8,8 @@
 
 namespace ch03 {
 
-// Same shape as Chapter 1's Sample (see ch01::Sample): a raw duration, not
-// yet fed into a measure::LatencyRecorder.
+// Same shape as the distribution chapter's Sample (see ch01::Sample): a
+// raw duration, not yet fed into a measure::LatencyRecorder.
 using Sample = std::chrono::duration<double>;
 
 // Records the scan-to-divert span for one parcel, the same sense-to-act
@@ -28,8 +28,9 @@ public:
 
     void on_decide(const line_simulator::Parcel& /*parcel*/,
                    line_simulator::Clock::time_point /*at*/) override {
-        // Not recorded; see Chapter 0's RecordingProbe for why the spine
-        // metric is the full sense-to-act span rather than either half.
+        // Not recorded; see the running example's RecordingProbe for why
+        // the spine metric is the full sense-to-act span rather than
+        // either half.
     }
 
     void on_act(const line_simulator::Parcel& parcel, line_simulator::Clock::time_point at) override {
