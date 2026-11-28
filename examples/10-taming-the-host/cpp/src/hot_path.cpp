@@ -1,5 +1,7 @@
 #include "ch10/hot_path.hpp"
 
+#include <algorithm>
+
 namespace ch10 {
 
 void HotPath::SpanProbe::on_sense(const line_simulator::Parcel& /*parcel*/,
@@ -23,13 +25,25 @@ line_simulator::LineConfig HotPath::default_config() {
     return config;
 }
 
-HotPath::HotPath(line_simulator::LineConfig config) : sim_(config), probe_(std::make_shared<SpanProbe>()) {
+HotPath::HotPath(line_simulator::LineConfig config, std::size_t burst_size)
+    : sim_(config), probe_(std::make_shared<SpanProbe>()), burst_size_(std::max<std::size_t>(1, burst_size)) {
     sim_.set_scan_to_divert_probe(probe_);
 }
 
 std::chrono::duration<double> HotPath::run_iteration() {
-    sim_.run();
-    return probe_->span();
+    // Time the wall-clock span to clear a burst of burst_size_ scan-to-divert
+    // passes back to back. A single pass is sub-microsecond, far shorter than a
+    // scheduler tick, so host jitter almost never lands inside one and a per-pass
+    // measurement stays flat whatever tuning is applied. A burst is long enough
+    // (hundreds of passes) that a timer tick, an IRQ, or a context switch can
+    // land inside the measured span, so the burst's tail is where CPU isolation,
+    // pinning, SCHED_FIFO, and mlock actually show. This is the realistic unit on
+    // a sortation line too: parcels arrive in bursts, not one at a time.
+    const auto start = line_simulator::Clock::now();
+    for (std::size_t i = 0; i < burst_size_; ++i) {
+        sim_.run();
+    }
+    return line_simulator::Clock::now() - start;
 }
 
 }  // namespace ch10

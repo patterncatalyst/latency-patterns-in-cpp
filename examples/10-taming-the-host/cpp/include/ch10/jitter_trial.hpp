@@ -43,6 +43,11 @@ struct LaneTuningStatus {
 struct JitterTrialConfig {
     std::size_t iteration_count = 20'000;
 
+    // Single-parcel passes per measured sample (see HotPath). A burst is long
+    // enough for host jitter to land in the measured window; a single pass is
+    // not. 1000 passes is a ~100us burst at a sub-microsecond per-pass cost.
+    std::size_t burst_size = 1'000;
+
     // Affinity target for the pin/all_tamed lanes; empty means "no CPUs
     // requested" (see tuning::apply_cpu_affinity).
     std::vector<int> hot_path_cpus;

@@ -1,0 +1,185 @@
+# Chapter 10 taming-the-host run: the scan-to-divert hot path,
+# measured in a tight loop against a reproducible background
+# noise load, with CPU affinity, SCHED_FIFO, and mlockall applied
+# as runtime-selectable lanes. See CLAUDE.md, "Never change the
+# development host": on an unprivileged host every tuning field
+# below reads applied=0 with a reason; only the in-guest run
+# inside a throwaway lowlat-* VM is expected to read applied=1.
+profile_label=ch10-after
+cpu_class=2-vCPU KVM guest
+governor=unknown
+pinning=cpu1
+isolation=isolcpus=1,nohz_full=1,rcu_nocbs=1
+virt=kvm-guest
+kernel=6.19
+kernel_rt=no
+iteration_count=20000
+burst_size=1000
+realtime_priority=50
+prefault_bytes=67108864
+noise_worker_count=2
+
+# --- lane: untuned ---
+untuned_affinity_applied=0
+untuned_affinity_detail=not applied: lane does not request affinity pinning
+untuned_realtime_applied=0
+untuned_realtime_detail=not applied: lane does not request SCHED_FIFO
+untuned_memory_lock_applied=0
+untuned_memory_lock_detail=not applied: lane does not request memory locking
+untuned_sample_count=20000
+untuned_p50_us=5399.025
+untuned_p99_us=8477.128
+untuned_p999_us=11905.274
+# untuned scan-to-divert histogram (microseconds, count, bar)
+  1283.755 us -   2621.862 us | ################# 5508
+  2621.862 us -   3959.969 us | # 406
+  3959.969 us -   5298.077 us | # 400
+  5298.077 us -   6636.184 us | ######################################## 12896
+  6636.184 us -   7974.291 us | # 413
+  7974.291 us -   9312.398 us |  283
+  9312.398 us -  10650.506 us |  56
+ 10650.506 us -  11988.613 us |  19
+ 11988.613 us -  13326.720 us |  5
+ 13326.720 us -  14664.827 us |  10
+ 14664.827 us -  16002.935 us |  2
+ 16002.935 us -  17341.042 us |  1
+ 17341.042 us -  18679.149 us |  0
+ 18679.149 us -  20017.256 us |  0
+ 20017.256 us -  21355.364 us |  0
+ 21355.364 us -  22693.471 us |  0
+ 22693.471 us -  24031.578 us |  0
+ 24031.578 us -  25369.686 us |  0
+ 25369.685 us -  26707.793 us |  0
+ 26707.793 us -  28045.900 us |  1
+
+# --- lane: pin ---
+pin_affinity_applied=1
+pin_affinity_detail=ok
+pin_realtime_applied=0
+pin_realtime_detail=not applied: lane does not request SCHED_FIFO
+pin_memory_lock_applied=0
+pin_memory_lock_detail=not applied: lane does not request memory locking
+pin_sample_count=20000
+pin_p50_us=1391.178
+pin_p99_us=1526.479
+pin_p999_us=4194.931
+# pin scan-to-divert histogram (microseconds, count, bar)
+  1241.461 us -   1431.090 us | ######################################## 18456
+  1431.090 us -   1620.719 us | ### 1438
+  1620.719 us -   1810.348 us |  28
+  1810.348 us -   1999.976 us |  11
+  1999.976 us -   2189.605 us |  7
+  2189.605 us -   2379.234 us |  8
+  2379.234 us -   2568.863 us |  6
+  2568.863 us -   2758.492 us |  6
+  2758.492 us -   2948.121 us |  3
+  2948.121 us -   3137.749 us |  0
+  3137.750 us -   3327.378 us |  7
+  3327.378 us -   3517.007 us |  2
+  3517.007 us -   3706.636 us |  2
+  3706.636 us -   3896.265 us |  0
+  3896.265 us -   4085.894 us |  0
+  4085.894 us -   4275.523 us |  20
+  4275.523 us -   4465.151 us |  3
+  4465.151 us -   4654.780 us |  1
+  4654.780 us -   4844.409 us |  1
+  4844.409 us -   5034.038 us |  1
+
+# --- lane: rt ---
+rt_affinity_applied=0
+rt_affinity_detail=not applied: lane does not request affinity pinning
+rt_realtime_applied=1
+rt_realtime_detail=ok
+rt_memory_lock_applied=0
+rt_memory_lock_detail=not applied: lane does not request memory locking
+rt_sample_count=20000
+rt_p50_us=1389.212
+rt_p99_us=1488.475
+rt_p999_us=1880.487
+# rt scan-to-divert histogram (microseconds, count, bar)
+  1259.371 us -   1510.805 us | ######################################## 19880
+  1510.805 us -   1762.239 us |  98
+  1762.239 us -   2013.673 us |  6
+  2013.673 us -   2265.107 us |  2
+  2265.107 us -   2516.541 us |  5
+  2516.541 us -   2767.975 us |  0
+  2767.975 us -   3019.409 us |  1
+  3019.409 us -   3270.843 us |  2
+  3270.843 us -   3522.277 us |  1
+  3522.277 us -   3773.711 us |  0
+  3773.711 us -   4025.146 us |  0
+  4025.146 us -   4276.580 us |  4
+  4276.580 us -   4528.014 us |  0
+  4528.014 us -   4779.448 us |  0
+  4779.448 us -   5030.882 us |  0
+  5030.882 us -   5282.316 us |  0
+  5282.316 us -   5533.750 us |  0
+  5533.750 us -   5785.184 us |  0
+  5785.184 us -   6036.618 us |  0
+  6036.618 us -   6288.052 us |  1
+
+# --- lane: mlock ---
+mlock_affinity_applied=0
+mlock_affinity_detail=not applied: lane does not request affinity pinning
+mlock_realtime_applied=0
+mlock_realtime_detail=not applied: lane does not request SCHED_FIFO
+mlock_memory_lock_applied=1
+mlock_memory_lock_detail=ok
+mlock_sample_count=20000
+mlock_p50_us=1393.540
+mlock_p99_us=2376.892
+mlock_p999_us=4246.622
+# mlock scan-to-divert histogram (microseconds, count, bar)
+  1277.092 us -   1566.363 us | ######################################## 19522
+  1566.363 us -   1855.634 us |  207
+  1855.634 us -   2144.904 us |  34
+  2144.904 us -   2434.175 us |  74
+  2434.175 us -   2723.446 us |  18
+  2723.446 us -   3012.717 us |  23
+  3012.717 us -   3301.988 us |  36
+  3301.988 us -   3591.258 us |  6
+  3591.258 us -   3880.529 us |  4
+  3880.529 us -   4169.800 us |  9
+  4169.800 us -   4459.071 us |  60
+  4459.071 us -   4748.342 us |  4
+  4748.342 us -   5037.612 us |  0
+  5037.612 us -   5326.883 us |  1
+  5326.883 us -   5616.154 us |  0
+  5616.154 us -   5905.425 us |  1
+  5905.425 us -   6194.696 us |  0
+  6194.696 us -   6483.966 us |  0
+  6483.966 us -   6773.237 us |  0
+  6773.237 us -   7062.508 us |  1
+
+# --- lane: all-tamed ---
+all_tamed_affinity_applied=1
+all_tamed_affinity_detail=ok
+all_tamed_realtime_applied=1
+all_tamed_realtime_detail=ok
+all_tamed_memory_lock_applied=1
+all_tamed_memory_lock_detail=ok
+all_tamed_sample_count=20000
+all_tamed_p50_us=1393.567
+all_tamed_p99_us=1903.733
+all_tamed_p999_us=4249.772
+# all_tamed scan-to-divert histogram (microseconds, count, bar)
+  1259.700 us -   1484.529 us | ######################################## 18754
+  1484.529 us -   1709.359 us | ## 1008
+  1709.359 us -   1934.188 us |  40
+  1934.188 us -   2159.017 us |  18
+  2159.017 us -   2383.846 us |  20
+  2383.846 us -   2608.676 us |  30
+  2608.676 us -   2833.505 us |  22
+  2833.505 us -   3058.334 us |  5
+  3058.334 us -   3283.163 us |  21
+  3283.163 us -   3507.993 us |  6
+  3507.993 us -   3732.822 us |  6
+  3732.822 us -   3957.651 us |  3
+  3957.651 us -   4182.480 us |  7
+  4182.480 us -   4407.309 us |  54
+  4407.309 us -   4632.139 us |  4
+  4632.139 us -   4856.968 us |  0
+  4856.968 us -   5081.797 us |  0
+  5081.797 us -   5306.626 us |  1
+  5306.626 us -   5531.456 us |  0
+  5531.456 us -   5756.285 us |  1

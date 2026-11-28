@@ -74,3 +74,19 @@ license.
 | smol (Rust) | =2.0.2 | Apache-2.0 / MIT (dual) | surveyed 2026-11-25, upstream latest stable on crates.io; the minimal composable async runtime (single-threaded executor + an `async-io` epoll-backed reactor), chosen over tokio because this chapter's lesson is the async model difference itself, not a feature-rich scheduler, and over a fully hand-rolled executor because `smol`'s `Timer`/`Async<File>`/`block_on` map 1:1 onto the C++ lane's timerfd/eventfd/epoll_wait, which is the comparison this chapter needs (see the chapter's "C++/Rust side-by-side") |
 | libc (Rust) | =0.2.191 | Apache-2.0 / MIT (dual) | surveyed 2026-11-25, upstream latest stable on crates.io; direct, exact-pinned dependency because `ch09_async_processing` calls `OpenOptionsExt::custom_flags` for `O_DSYNC`, which `std::fs` does not expose (see `Cargo.toml`) |
 | grafana/otel-lgtm (observability container) | 0.9.3 | AGPL-3.0 (Grafana) / Apache-2.0 (OTel Collector) | surveyed 2026-11-25, upstream latest stable on Docker Hub; the chapter's local observability stack (see `examples/09-async-processing/observability/docker-compose.yml`) |
+
+### Ch10: Taming the host
+
+Measured entirely inside a throwaway `lowlat-*` KVM guest via
+`lgtm-systems-programming`, never on the development host (see CLAUDE.md,
+"Never change the development host"). The C++ example itself adds no
+third-party library beyond the standard library plus pthreads: every
+tuning wrapper (`ch10::tuning`) calls `pthread_setaffinity_np`,
+`sched_setscheduler`, and `mlockall` directly, no RT or affinity helper
+library taken as a dependency for them.
+
+| Dependency | Pin | License | Reason to hold (if any) |
+|---|---|---|---|
+| Fedora Cloud Base image | Fedora-Cloud-Base-Generic-45-1.4.x86_64.qcow2 (Fedora 45) | MIT (Fedora distribution terms) | verified at the Fedora mirror 2026-11-27; the guest's base image, provisioned fresh per lab run, never reused across chapters |
+| realtime-tests (Fedora package, provides `cyclictest`) | Fedora 45 repository version | GPL-2.0-only | surveyed 2026-11-27; installed inside the guest only (`tune-vm.sh`), never on the host; provides the `cyclictest` binary this chapter's before/after scheduling-latency table is measured with |
+| kernel-rt / kernel-rt-core / kernel-rt-modules / kernel-rt-modules-extra (Fedora packages, attempted opportunistically) | latest available via the `@kernel-vanilla/stable` COPR | GPL-2.0-only | attempted by `tune-vm.sh` inside the guest only; Fedora ships no `kernel-rt` package in its own base or updates repositories, so this chapter reaches for the `@kernel-vanilla/stable` COPR instead, and that COPR's chroot can be empty for a given Fedora release, in which case the guest stays on its stock, non-`PREEMPT_RT` kernel and the chapter measures what that stock kernel's own `isolcpus`/`nohz_full`/`SCHED_FIFO`/`mlockall` capabilities can do (see the chapter's "Measure" section) |

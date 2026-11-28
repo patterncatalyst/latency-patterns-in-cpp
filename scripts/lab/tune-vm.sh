@@ -178,11 +178,15 @@ else
 fi
 
 step "selecting boot entry, appending isolation cmdline + preempt=full, setting default (by BLS id)"
-ssh_vm sudo bash -s -- "${ISOLATED_CORE}" "${RT_BLS_ID:-}" "${RT_AVAILABLE}" <<'REMOTE'
+# Pass RT_BLS_ID as a "-" sentinel when empty: ssh joins the command args with
+# spaces, so an empty positional arg is silently dropped and shifts $3 off the
+# end (bash -s with set -u then aborts on $3). "-" means "auto-detect".
+ssh_vm sudo bash -s -- "${ISOLATED_CORE}" "${RT_BLS_ID:--}" "${RT_AVAILABLE}" <<'REMOTE'
 set -euo pipefail
 isolated_core="$1"
 bls_id="$2"
 rt_available="$3"
+[ "$bls_id" = "-" ] && bls_id=""
 
 krel="$(uname -r)"
 

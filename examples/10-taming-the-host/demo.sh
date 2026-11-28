@@ -49,7 +49,7 @@ BINARY="$STATIC_BUILD/examples/10-taming-the-host/cpp/ch10_taming_the_host"
 # cyclictest run shape (loops kept modest so a guest run is minutes, not hours).
 CT_LOOPS="${CT_LOOPS:-100000}"
 CT_INTERVAL="${CT_INTERVAL:-200}"
-CT_HISTMAX="${CT_HISTMAX:-2000}"
+CT_HISTMAX="${CT_HISTMAX:-20000}"
 CT_PRIORITY="${CT_PRIORITY:-80}"
 
 # Remote working dir inside the guest.
@@ -145,29 +145,29 @@ run_cyclictest() {
       --prefix "cyclictest_$label" < "$RESULTS_DIR/cyclictest-$label.txt"
 }
 
-# BEFORE: stock kernel, no isolation. Untuned harness lane + an un-pinned cyclictest.
+# BEFORE: cyclictest on the stock (un-isolated) boot. The harness lane comparison
+# is measured together on the tuned boot (see after), so the stock-boot artifact
+# is just cyclictest's scheduling-latency baseline.
 before() {
   mkdir -p "$RESULTS_DIR"
-  ship
-  echo "--- harness: untuned lane (stock boot) ---"
-  ssh_vm "cd $GUEST_DIR && ./profile.sh ch10-before none | ./ch10_taming_the_host untuned results scrub-host-ids.py python3"
-  pull_scrub "$GUEST_DIR/results/taming-the-host.txt" "taming-the-host-before.txt"
   run_cyclictest before
-  echo "before: results in $RESULTS_DIR (taming-the-host-before.txt, cyclictest-before.txt)"
+  echo "before: results in $RESULTS_DIR (cyclictest-before.txt)"
 }
 
-# AFTER: RT/isolated boot. All tamed lanes + cyclictest pinned to the isolated vCPU
-# under SCHED_FIFO. ISOLATED_CORE is whatever tune-vm.sh isolated (default last vCPU).
+# AFTER: the isolated/tuned boot. Every harness lane in one pass (untuned stays on
+# the shared vCPU; pin/all-tamed pin to the isolated vCPU; rt raises SCHED_FIFO),
+# each sample timing a burst (see the C++ example), plus cyclictest pinned to the
+# isolated vCPU under SCHED_FIFO. ISOLATED_CORE defaults to the last vCPU.
 after() {
   mkdir -p "$RESULTS_DIR"
   local core
   core="${ISOLATED_CORE:-$(ssh_vm 'nproc' | awk '{print $1-1}')}"
   ship
-  echo "--- harness: all lanes (RT/isolated boot), pinned to vCPU $core ---"
+  echo "--- harness: all lanes on the tuned boot, isolated vCPU $core ---"
   ssh_vm "cd $GUEST_DIR && ./profile.sh ch10-after cpu$core | sudo ./ch10_taming_the_host all results scrub-host-ids.py python3"
-  pull_scrub "$GUEST_DIR/results/taming-the-host.txt" "taming-the-host-after.txt"
+  pull_scrub "$GUEST_DIR/results/taming-the-host.txt" "taming-the-host.txt"
   run_cyclictest after --affinity="$core" --policy=fifo
-  echo "after: results in $RESULTS_DIR (taming-the-host-after.txt, cyclictest-after.txt)"
+  echo "after: results in $RESULTS_DIR (taming-the-host.txt, cyclictest-after.txt)"
 }
 
 case "$SUBCOMMAND" in

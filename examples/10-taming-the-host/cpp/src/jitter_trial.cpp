@@ -66,7 +66,7 @@ JitterTrialResult run_jitter_trial(Lane lane, const JitterTrialConfig& config) {
     NoiseLoad noise(noise_config);
     noise.start();
 
-    HotPath hot_path;
+    HotPath hot_path(HotPath::default_config(), config.burst_size);
 
     result.tuning_status = apply_lane_tuning(lane, config);
 

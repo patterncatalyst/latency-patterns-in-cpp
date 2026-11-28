@@ -191,6 +191,27 @@ int run_chapter10(int argc, char** argv) {
     config.hot_path_cpus = cpu_plan.hot_path_cpus;
     config.noise_cpus = cpu_plan.noise_cpus;
 
+    // Optional run-scale overrides. OS jitter (a timer tick or IRQ landing on the
+    // hot-path thread) is rare per iteration, so the loop must run long enough to
+    // sample it: a short run shows no tail difference between lanes even when one
+    // is real. CH10_ITERATIONS raises the sample count so the run spans seconds,
+    // the way a cyclictest run does, and the tail becomes visible.
+    if (const char* iters = std::getenv("CH10_ITERATIONS")) {
+        if (const auto parsed = std::strtoull(iters, nullptr, 10); parsed > 0) {
+            config.iteration_count = static_cast<std::size_t>(parsed);
+        }
+    }
+    if (const char* workers = std::getenv("CH10_NOISE_WORKERS")) {
+        if (const auto parsed = std::strtoull(workers, nullptr, 10); parsed > 0) {
+            config.noise_worker_count = static_cast<std::size_t>(parsed);
+        }
+    }
+    if (const char* burst = std::getenv("CH10_BURST")) {
+        if (const auto parsed = std::strtoull(burst, nullptr, 10); parsed > 0) {
+            config.burst_size = static_cast<std::size_t>(parsed);
+        }
+    }
+
     std::ofstream out(results_dir / "taming-the-host.txt", std::ios::trunc);
     out << "# Chapter 10 taming-the-host run: the scan-to-divert hot path,\n";
     out << "# measured in a tight loop against a reproducible background\n";
@@ -201,6 +222,7 @@ int run_chapter10(int argc, char** argv) {
     out << "# inside a throwaway lowlat-* VM is expected to read applied=1.\n";
     out << profile_header;
     out << "iteration_count=" << config.iteration_count << '\n';
+    out << "burst_size=" << config.burst_size << '\n';
     out << "realtime_priority=" << config.realtime_priority << '\n';
     out << "prefault_bytes=" << config.prefault_bytes << '\n';
     out << "noise_worker_count=" << config.noise_worker_count << '\n';
