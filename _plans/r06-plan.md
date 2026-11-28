@@ -108,3 +108,26 @@ plan's own risk-1 fallback, pre-cleared by the owner's "Approve as planned".
 - Wrong cyclictest package -> behavioral readiness probe fails loud.
 - Wall-clock: provision + RT install + two reboots, serial; snapshots make
   re-runs cheap.
+
+## Verification status (banked here, not on the reader page)
+
+r06 SHIPPED-PENDING-PUSH 2026-11-28. Ch10 "Taming the host" measured on the
+direct-qemu lab (2-vCPU Fedora 44 guest, stock kernel 6.19.10 +
+isolcpus=1/nohz_full=1/rcu_nocbs=1/preempt=full):
+
+- C++ example builds clean on the host in all four CMake lanes (default,
+  asan-ubsan, tsan, release). ctest: 20/20 ch10 cases on default + asan-ubsan +
+  tsan (tsan clean, no race reports); 1 environment-gated skip
+  (MemoryLockingDegradesGracefullyWhenDenied). Static libc++ release binary runs
+  on the guest's older glibc.
+- Harness (burst of 1000 scan-to-divert passes, 20000 samples, 2 noise workers):
+  untuned p50 5399us / p99.9 11905us; tamed lanes p50 ~1390us (~3.9x); rt lane
+  tightest tail p99.9 1880us (~6.3x). cyclictest before p99 866us/max 5481us;
+  after p99 487us/max 4630us; deep tail (p99.9 ~2797us) host-bound = VM ceiling,
+  labelled non-comparable to bare metal.
+- Every chapter number maps to a results file (Opus validator claims-audit GO,
+  2026-11-28). validate.py all PASS (distribution, harness-cap, host-ids);
+  10.0.2.0/24 SLIRP exemption is gate-only, still fails on real LAN/routable IPs.
+  Voice 0 ban-tier. examples/_lib + common unchanged. Site wiring complete
+  (Figure 10.1, examples index, dependency-pins). No reader-facing verification
+  footer in the chapter (owner directive); example README carries none either.
