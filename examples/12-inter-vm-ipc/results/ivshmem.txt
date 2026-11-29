@@ -1,0 +1,50 @@
+2026-11-29 22:36:07.720 [info] [ch12-inter-vm-ipc] ivshmem-client: mapped /sys/bus/pci/devices/0000:00:03.0 (16777216 bytes)
+2026-11-29 22:36:07.721 [info] [ch12-inter-vm-ipc] ivshmem-client: echo responder ready
+# Chapter 12 inter-vm-ipc ivshmem run: one parcel handoff
+# record round trip per iteration, timed on this client's own
+# steady_clock (so no cross-machine clock skew enters the
+# number). ivshmem_one_way_* below is ivshmem_rtt_*/2, reported
+# separately and labelled: only the round trip is ever actually
+# measured.
+profile_label=ipc-ivshmem
+cpu_class=2-vCPU KVM guest
+governor=unknown
+pinning=ivshmem
+isolation=none
+virt=kvm-guest
+kernel=6.19
+kernel_rt=no
+transport=ivshmem
+record_bytes=64
+iteration_count=20000
+warmup_count=1000
+protocol_errors=0
+device=/sys/bus/pci/devices/0000:00:03.0
+ivshmem_sample_count=20000
+ivshmem_rtt_p50_us=0.569
+ivshmem_rtt_p99_us=0.672
+ivshmem_rtt_p999_us=37.991
+ivshmem_one_way_p50_us=0.284
+ivshmem_one_way_p99_us=0.336
+ivshmem_one_way_p999_us=18.995
+# ivshmem rtt histogram (bucket range in microseconds, count, bar)
+     0.431 us -    137.468 us | ######################################## 19989
+   137.468 us -    274.505 us |  1
+   274.506 us -    411.543 us |  0
+   411.543 us -    548.580 us |  1
+   548.580 us -    685.617 us |  2
+   685.617 us -    822.654 us |  2
+   822.655 us -    959.692 us |  1
+   959.692 us -   1096.729 us |  1
+  1096.729 us -   1233.766 us |  0
+  1233.766 us -   1370.804 us |  1
+  1370.803 us -   1507.841 us |  1
+  1507.841 us -   1644.878 us |  0
+  1644.878 us -   1781.915 us |  0
+  1781.915 us -   1918.953 us |  0
+  1918.953 us -   2055.990 us |  0
+  2055.990 us -   2193.027 us |  0
+  2193.027 us -   2330.064 us |  0
+  2330.064 us -   2467.101 us |  0
+  2467.102 us -   2604.139 us |  0
+  2604.139 us -   2741.176 us |  1

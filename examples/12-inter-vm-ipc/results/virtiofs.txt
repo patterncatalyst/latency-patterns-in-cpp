@@ -1,0 +1,48 @@
+# Chapter 12 inter-vm-ipc virtiofs run: one parcel handoff
+# record round trip per iteration, timed on this client's own
+# steady_clock (so no cross-machine clock skew enters the
+# number). virtiofs_one_way_* below is virtiofs_rtt_*/2, reported
+# separately and labelled: only the round trip is ever actually
+# measured.
+profile_label=ipc-virtiofs
+cpu_class=2-vCPU KVM guest
+governor=unknown
+pinning=virtiofs
+isolation=none
+virt=kvm-guest
+kernel=6.19
+kernel_rt=no
+transport=virtiofs
+record_bytes=64
+iteration_count=2000
+warmup_count=200
+protocol_errors=0
+dir=/mnt/vfs
+virtiofs_sample_count=2000
+virtiofs_rtt_p50_us=3379.659
+virtiofs_rtt_p99_us=21924.329
+virtiofs_rtt_p999_us=39411.337
+virtiofs_one_way_p50_us=1689.830
+virtiofs_one_way_p99_us=10962.164
+virtiofs_one_way_p999_us=19705.668
+# virtiofs rtt histogram (bucket range in microseconds, count, bar)
+  1780.923 us -   3989.275 us | ######################################## 1208
+  3989.275 us -   6197.628 us | ################ 493
+  6197.628 us -   8405.980 us | #### 127
+  8405.980 us -  10614.332 us | ## 62
+ 10614.332 us -  12822.684 us | # 40
+ 12822.685 us -  15031.037 us |  24
+ 15031.037 us -  17239.389 us |  9
+ 17239.389 us -  19447.741 us |  7
+ 19447.741 us -  21656.094 us |  7
+ 21656.094 us -  23864.446 us |  9
+ 23864.446 us -  26072.798 us |  3
+ 26072.798 us -  28281.151 us |  3
+ 28281.151 us -  30489.503 us |  3
+ 30489.503 us -  32697.855 us |  1
+ 32697.855 us -  34906.207 us |  1
+ 34906.207 us -  37114.560 us |  1
+ 37114.560 us -  39322.912 us |  0
+ 39322.912 us -  41531.264 us |  1
+ 41531.264 us -  43739.617 us |  0
+ 43739.617 us -  45947.969 us |  1

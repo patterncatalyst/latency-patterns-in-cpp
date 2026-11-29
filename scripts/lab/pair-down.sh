@@ -13,6 +13,7 @@ SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)" && cd "$SCRIPT_DIR"
 LAB_PREFIX="${LAB_PREFIX:-lowlat}"
 CACHE_DIR="${LAB_CACHE:-$HOME/${LAB_PREFIX}-lab}"
 SHM_PATH="${SHM_PATH:-/dev/shm/${LAB_PREFIX}-ivshmem}"
+VFS_DIR="${VFS_DIR:-/dev/shm/${LAB_PREFIX}-vfs}"
 
 stop_guest() {  # name
   local name="$1"
@@ -34,6 +35,15 @@ stop_guest() {  # name
     echo "$name not running"
   fi
   rm -f "$qmp" "$pid"
+
+  # Stop this guest's virtiofsd (if the virtio-fs lane was on) and its socket.
+  local vfsd_pid="$CACHE_DIR/${name}-virtiofsd.pid"
+  if [[ -f "$vfsd_pid" ]] && kill -0 "$(cat "$vfsd_pid" 2>/dev/null)" 2>/dev/null; then
+    kill "$(cat "$vfsd_pid")" 2>/dev/null || true
+    echo "stopped virtiofsd for $name"
+  fi
+  rm -f "$vfsd_pid" "$CACHE_DIR/${name}-virtiofs.sock" "$CACHE_DIR/${name}-virtiofsd.log"
+
   if [[ "${KEEP_DISKS:-0}" != "1" ]]; then
     rm -f "$CACHE_DIR/${name}.qcow2" "$CACHE_DIR/${name}-seed.img" \
           "$CACHE_DIR/${name}-console.log" "$CACHE_DIR/${name}-user-data" \
@@ -44,4 +54,5 @@ stop_guest() {  # name
 stop_guest "${LAB_PREFIX}-a"
 stop_guest "${LAB_PREFIX}-b"
 rm -f "$SHM_PATH"
-echo "pair down; shared region $SHM_PATH removed"
+rm -rf "$VFS_DIR"
+echo "pair down; shared region $SHM_PATH and virtio-fs dir $VFS_DIR removed"

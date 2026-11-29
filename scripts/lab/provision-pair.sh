@@ -43,6 +43,15 @@ SHM_SIZE_MB="${SHM_SIZE_MB:-16}"
 PORT_A="${PORT_A:-2222}"; PORT_B="${PORT_B:-2223}"
 CID_A="${CID_A:-3}";      CID_B="${CID_B:-4}"
 
+# virtio-fs: one host tmpfs directory exported into BOTH guests (so a file
+# written in guest A is read in guest B through the host page cache), via one
+# unprivileged virtiofsd per guest. Set PAIR_VIRTIOFS=0 to skip the virtio-fs
+# lane (ivshmem + vsock still come up).
+PAIR_VIRTIOFS="${PAIR_VIRTIOFS:-1}"
+VFS_DIR="${VFS_DIR:-/dev/shm/${LAB_PREFIX}-vfs}"
+VFS_TAG="${VFS_TAG:-lowlatfs}"
+VIRTIOFSD="${VIRTIOFSD:-/usr/libexec/virtiofsd}"
+
 RED=$'\033[0;31m'; GRN=$'\033[0;32m'; CYN=$'\033[0;36m'; YLW=$'\033[1;33m'; RST=$'\033[0m'
 step() { echo "${CYN}== $*${RST}"; }
 ok()   { echo "${GRN}OK $*${RST}"; }
@@ -75,6 +84,39 @@ ok "base image present: $CACHE_DIR/$BASE_IMG"
 step "creating ${SHM_SIZE_MB}M shared ivshmem region at $SHM_PATH"
 truncate -s "${SHM_SIZE_MB}M" "$SHM_PATH"
 ok "shared region: $SHM_PATH"
+
+# ---- Shared virtio-fs directory + per-guest virtiofsd -----------------------
+if [[ "$PAIR_VIRTIOFS" == "1" ]]; then
+  [[ -x "$VIRTIOFSD" ]] || die "virtiofsd not found at $VIRTIOFSD (dnf install virtiofsd); set PAIR_VIRTIOFS=0 to skip the virtio-fs lane"
+  step "creating shared virtio-fs dir $VFS_DIR + per-guest virtiofsd"
+  mkdir -p "$VFS_DIR"
+fi
+
+# Start an unprivileged virtiofsd exporting $VFS_DIR on a per-guest socket.
+# --sandbox none avoids the user-namespace/CAP_SYS_ADMIN path (this host is
+# unprivileged); passthrough still serves the shared dir. Runs in the
+# background; its pid is tracked so pair-down.sh can stop it.
+start_virtiofsd() {  # name -> echoes socket path
+  local name="$1"
+  local sock="$CACHE_DIR/${name}-virtiofs.sock"
+  local log="$CACHE_DIR/${name}-virtiofsd.log"
+  local pidf="$CACHE_DIR/${name}-virtiofsd.pid"
+  rm -f "$sock"
+  # --cache never: no metadata/data caching in the guest, so a file written in
+  # one guest is visible in the other on the next access instead of after the
+  # (default ~1s) attribute-cache timeout. That timeout, not the transport,
+  # otherwise dominates a cross-guest file ping-pong and makes the number
+  # measure the cache rather than virtio-fs. --sandbox none keeps virtiofsd
+  # unprivileged on this host (no user namespace / CAP_SYS_ADMIN).
+  "$VIRTIOFSD" --socket-path="$sock" --shared-dir="$VFS_DIR" \
+    --sandbox none --cache never \
+    >"$log" 2>&1 &
+  echo $! > "$pidf"
+  local _i
+  for _i in $(seq 1 50); do [[ -S "$sock" ]] && break; sleep 0.1; done
+  [[ -S "$sock" ]] || die "virtiofsd for $name did not create $sock (see $log)"
+  echo "$sock"
+}
 
 PUBKEY_CONTENT="$(cat "$SSH_PUBKEY")"
 
@@ -118,19 +160,34 @@ EOF
   local ivshmem_obj="memory-backend-file,id=ivshmem,mem-path=${SHM_PATH},size=${SHM_SIZE_MB}M,share=on"
   local qmp_arg="unix:${qmp},server=on,wait=off"
 
+  # Memory + virtio-fs. vhost-user-fs needs the guest RAM to be a shared memory
+  # object (so virtiofsd can reach guest buffers), so when the virtio-fs lane is
+  # on the guest RAM is a shared memfd; otherwise it is ordinary anonymous RAM.
+  local machine="q35,accel=kvm"
+  local -a mem_args=(-m "$RAM_MB")
+  local -a vfs_args=()
+  if [[ "$PAIR_VIRTIOFS" == "1" ]]; then
+    local vfs_sock; vfs_sock="$(start_virtiofsd "$name")"
+    machine="q35,accel=kvm,memory-backend=mem"
+    mem_args=(-m "$RAM_MB" -object "memory-backend-memfd,id=mem,size=${RAM_MB}M,share=on")
+    vfs_args=(-chardev "socket,id=charfs,path=${vfs_sock}"
+              -device "vhost-user-fs-pci,chardev=charfs,tag=${VFS_TAG}")
+  fi
+
   : > "$console"
   qemu-system-x86_64 \
     -name "$name" \
-    -machine q35,accel=kvm \
+    -machine "$machine" \
     -cpu host \
     -smp "$VCPUS" \
-    -m "$RAM_MB" \
+    "${mem_args[@]}" \
     -drive file="$overlay",if=virtio,format=qcow2 \
     -drive file="$seed",media=cdrom \
     -nic "$netdev" \
     -object "$ivshmem_obj" \
     -device ivshmem-plain,memdev=ivshmem \
     -device vhost-vsock-pci,guest-cid="$cid" \
+    "${vfs_args[@]}" \
     -display none \
     -serial file:"$console" \
     -qmp "$qmp_arg" \
