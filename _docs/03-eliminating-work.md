@@ -161,7 +161,9 @@ trade that pays off only when the setup amortizes over many lookups (see
 `examples/03-eliminating-work/cpp/` runs both lanes over the identical
 5000-parcel sequence (`LineConfig::random_seed` defaults to `1` and neither
 run changes it, so both simulators generate the same parcels in the same
-order). Reading `examples/03-eliminating-work/results/eliminating-work.txt`:
+order). From `results/eliminating-work.txt`, measured on a
+16-core/22-thread laptop CPU, powersave governor, bare metal, no pinning
+or isolation:
 
 | Lane | p50 (microseconds) | p99 (microseconds) | p99.9 (microseconds) |
 |---|---|---|---|

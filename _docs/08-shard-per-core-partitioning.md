@@ -97,8 +97,8 @@ scenario that needs this.
 
 ## The measurement
 
-`examples/08-shard-per-core/` runs an identical 400,000-event,
-50,000-distinct-barcode batch through `SharedLockTracker` and through
+`examples/08-shard-per-core/` runs an identical 400,000-event batch drawn
+from a 50,000-barcode key space through `SharedLockTracker` and through
 `ShardedTrackerPool` (22 shards, direct hash routing), on a 16-core/22-thread
 laptop CPU, powersave governor, bare metal, no pinning or isolation. From
 `results/shard-per-core.txt`:
@@ -114,7 +114,7 @@ and about 8.3 times faster at both the tail columns. That "together" is
 the tell: the shared lock does not just slow down the unlucky stragglers,
 it slows down the whole batch's clear time, because every single update,
 lucky or not, has to wait its turn at the one mutex. `sharded_vs_shared_lock_state_mismatch_count`
-reads `0`: for every one of the 50,000 distinct barcodes the batch
+reads `0`: for every distinct barcode the batch
 touched, the two trackers, run independently over the identical event
 sequence, agree exactly on how many times they saw it.
 

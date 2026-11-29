@@ -59,9 +59,10 @@ the cost a cache exists to hide.
 
 Four eviction policies only disagree when there is something to disagree
 about. On a uniform-random trace over the 2048-key space with a 128-entry
-cache, every policy sees almost the same stream of cold, unrepeated keys
-and evicts almost at random, so the four hit ratios land within noise of
-each other. `ch07::ZipfTrace` instead draws from a Zipf distribution
+cache, every policy would see almost the same stream of cold, unrepeated
+keys and evict almost at random, so the four hit ratios would land within
+noise of each other. This chapter measures the skewed trace instead, where
+the policies have something to disagree about. `ch07::ZipfTrace` instead draws from a Zipf distribution
 (exponent 1.1), so a small hot set accounts for most of the accesses and a
 long tail accounts for the rest, the shape a handful of fast-moving SKUs
 produce against a catalog of thousands. The generator also shuffles which
@@ -86,7 +87,7 @@ oldest *insertion* is evicted, not the oldest *access*, exactly the
 distinction the measurement below isolates.
 
 **LFU** (`ch07::LfuCache`) evicts whichever key has been touched fewest
-times, via the standard constant-time structure (K. V. Shah, A. Mitra, and D.
+times, via the standard constant-time structure (K. Shah, A. Mitra, and D.
 Matani's O(1) LFU design; see "For deeper coverage"): one bucket per
 frequency and a `min_freq_` counter tracking the lowest non-empty one. A
 hit moves a key up one bucket; an eviction pops the key touched longest
@@ -273,7 +274,7 @@ tracker split by barcode hash across one worker per core.
   "SIEVE is Simpler than LRU: an Efficient Turn-Key Eviction Algorithm for
   Web Caches" (USENIX NSDI, 2024): the source of the eviction algorithm
   `ch07::SieveCache` implements.
-- K. V. Shah, A. Mitra, and D. Matani, "An O(1) algorithm for implementing
+- K. Shah, A. Mitra, and D. Matani, "An O(1) algorithm for implementing
   the LFU cache eviction scheme" (2010): the constant-time frequency-
   bucket structure `ch07::LfuCache` builds from.
 - Martin Kleppmann, *Designing Data-Intensive Applications* (O'Reilly,

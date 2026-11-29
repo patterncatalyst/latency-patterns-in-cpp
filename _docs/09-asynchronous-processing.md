@@ -93,7 +93,7 @@ OffPathOutcome process_parcel_offpath(const Parcel& parcel, QueueT& queue,
 ```
 
 The write is gone from this function entirely; what is left is an
-enqueue, two atomics and a 60-byte copy on the fast path, nothing that
+enqueue, two atomics and a 64-byte copy on the fast path, nothing that
 touches a disk or a durability barrier.
 
 ### The event loop: two readiness sources, one `epoll_wait`
@@ -216,7 +216,7 @@ cache absorb the latency; neither gets a measured lane here, since the
 audit-write hand-off already demonstrates the pattern both share: move
 the slow part off the path a deadline is timed against.
 
-## The C++/Rust side-by-side: two async models, not two languages
+## The C++/Rust side-by-side: two async models
 
 This is the third and final chapter with a Rust lane, and it is not about
 ownership the way "Wait-free synchronization" and "Exploiting concurrency"
@@ -325,7 +325,7 @@ destination, confirmed live. Nothing above depends on that stack being up;
 ## Build, run, observe
 
 ```bash
-cd examples/09-async-processing && ./demo.sh run
+cd examples/09-async-processing && ./demo.sh
 ```
 
 Look for `offpath_p50_us` far below `sync_p50_us` with

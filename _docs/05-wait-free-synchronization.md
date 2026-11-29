@@ -294,6 +294,11 @@ Running the identical wait-free ring through
 technique in Rust, not a comparison against the C++ numbers above, over
 the same 200,000 decisions: p50 = 389.915 us, p99 = 462.169 us, p99.9 =
 465.052 us, with `out_of_order_count` and `duplicate_count` both `0`. The
+Rust binary is built in release mode, the way anyone measuring a Rust
+program would, while the C++ numbers above come from this book's default,
+unoptimized Debug preset, so the two sets of absolute numbers differ in
+magnitude for that reason alone, well before any question of language
+speed. The
 number is real and it is here for completeness, not for a scoreboard: this
 chapter does not claim Rust is faster or slower than C++ at this task, and
 the reason to reach for the Rust lane in this book is never speed. It is

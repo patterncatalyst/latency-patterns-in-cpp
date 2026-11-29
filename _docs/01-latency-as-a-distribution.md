@@ -287,9 +287,9 @@ samples, never removes the original one. On this chapter's measured run,
 parcel, no backfill, the same shape the running example and harness
 chapter's own uncorrected baseline reported), while `corrected_sample_count`
 is 5320: 20 stalls
-(5000 parcels divided by 250), each backfilling roughly 15 extra samples
+(5000 parcels divided by 250), each backfilling 16 extra samples
 because an 8 millisecond stall against a 500 microsecond expected interval
-leaves about 15 whole intervals of missed arrivals behind it. That
+leaves 16 whole intervals of missed arrivals behind it. That
 arithmetic is a hand check anyone can run against the same config values
 the results file already prints, the same way the running example and
 harness chapter's deadline cross-check worked.
