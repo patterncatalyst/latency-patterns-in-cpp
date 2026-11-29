@@ -57,3 +57,6 @@ host.
 | "Asynchronous Programming in Rust" (the async book) | The Rust Project | rust-lang.github.io/async-book | n/a | Asynchronous processing: the executor and reactor model the chapter's Rust lane builds on |
 | "No-op Scheduling-Clock Interrupts" (`nohz_full`) | Linux kernel documentation | kernel.org (`Documentation/timers/no_hz.rst`) | n/a | Taming the host: what isolating a CPU's timer tick removes, and what it cannot remove on its own |
 | cyclictest | Linux Foundation Real-Time project | wiki.linuxfoundation.org/realtime | n/a | Taming the host: the wakeup-latency tool and the before/after methodology the guest-boot comparison follows |
+| "ivshmem-spec" (`docs/specs/ivshmem-spec.txt`) | QEMU project | qemu.org | n/a | Appendix A, sharing memory between virtual machines: the ivshmem-plain device specification the shared-memory lane implements against |
+| virtio-fs | virtio-fs project | virtio-fs.gitlab.io | n/a | Appendix A, sharing memory between virtual machines: the shared-filesystem transport the virtio-fs lane measures |
+| `vsock(7)` | Linux kernel documentation | man-pages / kernel.org | n/a | Appendix A, sharing memory between virtual machines: the `AF_VSOCK` address family the vsock lane connects over |

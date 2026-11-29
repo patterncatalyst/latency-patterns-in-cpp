@@ -249,3 +249,26 @@ The off-path OTLP export was confirmed live against
 `ch09_flush_duration_us_microseconds` both appear in the stack's
 Prometheus label set. That stack was brought down again immediately after
 and is not required by `demo.sh` or by either results file above.*
+
+## 12-appendix-inter-vm-ipc.md (r10)
+
+*Verification status: verified. `ipc_bench` builds clean in the default,
+asan-ubsan, tsan, and release lanes; the `ShmRing` GoogleTest (five cases,
+including a 200,000-item two-`jthread` producer/consumer run) passes under
+`ctest --preset default`, `--preset tsan`, and `--preset asan-ubsan` with no
+sanitizer report. The CH12_STATIC_RELEASE libc++ build links with only
+libc/libm/loader dynamic (ch10's recipe) and runs on the Fedora 44 guest.
+`scripts/lab/provision-pair.sh` booted two unprivileged direct-qemu guests
+sharing one `ivshmem-plain` region on `/dev/shm`, with a vsock device each and
+an unprivileged `virtiofsd --cache never` per guest; a feasibility spike first
+confirmed guest A's write to the shared BAR2 is read back byte-identical by
+guest B. All three lanes were then run via `demo.sh run` on two 2-vCPU KVM
+guests and produced `results/{ivshmem,vsock,virtiofs}.txt` with
+`protocol_errors=0` on every lane: ivshmem rtt p50 0.569 us, vsock rtt p50
+163.1 us, virtio-fs rtt p50 3380 us (VM-shaped, non-comparable to bare metal,
+and jittery run to run with host scheduling; the ladder order and the
+orders-of-magnitude gaps are the stable result). Every number in the appendix
+table is copied from those files. `python3 -I scripts/validate.py` passes
+(host-ids, distribution, harness-cap); the lab scripts and demo.sh are
+shellcheck-clean; no host kernel, sysctl, boot, package, or service was
+changed and no host sudo was used.*
