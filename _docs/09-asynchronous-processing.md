@@ -93,7 +93,7 @@ OffPathOutcome process_parcel_offpath(const Parcel& parcel, QueueT& queue,
 ```
 
 The write is gone from this function entirely; what is left is an
-enqueue, two atomics and a 60-byte copy on the fast path, nothing that
+enqueue, two atomics and a 64-byte copy on the fast path, nothing that
 touches a disk or a durability barrier.
 
 ### The event loop: two readiness sources, one `epoll_wait`
@@ -216,7 +216,7 @@ cache absorb the latency; neither gets a measured lane here, since the
 audit-write hand-off already demonstrates the pattern both share: move
 the slow part off the path a deadline is timed against.
 
-## The C++/Rust side-by-side: two async models, not two languages
+## The C++/Rust side-by-side: two async models
 
 This is the third and final chapter with a Rust lane, and it is not about
 ownership the way "Wait-free synchronization" and "Exploiting concurrency"
@@ -322,6 +322,19 @@ JSON metrics (batch size, flush duration) to an OpenTelemetry Collector;
 destination, confirmed live. Nothing above depends on that stack being up;
 `demo.sh` never starts it.
 
+## Build, run, observe
+
+```bash
+cd examples/09-async-processing && ./demo.sh
+```
+
+Look for `offpath_p50_us` far below `sync_p50_us` with
+`offpath_vs_sync_mismatch_count` reading `0`, and in the backpressure
+trial `backpressure_shed_count` equal to
+`backpressure_missing_from_audit_count`: every shed record accounted for,
+nothing else missing, the hand-off changing when the audit is written and
+never what.
+
 ## Trade-offs
 
 Moving work off the hot path does not make it free; it moves where the
@@ -386,44 +399,3 @@ development host itself.
 - "Asynchronous Programming in Rust" (rust-lang.github.io/async-book): the
   executor and reactor model this chapter's Rust lane builds on, from the
   Rust project itself.
-
----
-
-*Verification status: <span class="status status--verified">verified</span>.
-C++ built with the default CMake/Conan lane; `ctest --preset default`
-passes (176 tests total, including this chapter's new GoogleTests across
-`BoundedHandoffQueue`, `BufferPool`, `SyncAuditWriter`, `BatchAuditWriter`,
-`IoUringBatchAuditWriter`, `EventLoopConsumer`, the hot-path functions, and
-the trial runners; every prior chapter's tests still pass unchanged). The
-ASan/UBSan lane (`cmake --preset asan-ubsan`) builds clean and its own
-`ctest --preset asan-ubsan` passes with no sanitizer report. Because this
-chapter is concurrent by definition, the TSan lane (`cmake --preset tsan`)
-was built and both `ctest --preset tsan` and the example binary itself
-were run directly under it; the multithreaded `EventLoopConsumer` test
-suite was additionally looped 20 times under TSan, zero `ThreadSanitizer`
-reports across every run. `examples/09-async-processing/demo.sh run` ran
-on an unprivileged, untuned development host and produced
-`results/async-processing.txt` with `offpath_vs_sync_mismatch_count` and
-every `duplicate_count` at `0`, the backpressure demo's `shed_count` and
-`missing_from_audit_count` agreeing exactly, and the off-path lane beating
-the sync-inline lane's throughput by about 76.0 times; every number above
-was copied directly from that file. `python3 -I scripts/validate.py`
-passes (host-ids, distribution, harness-cap).
-
-Rust built against the pinned 1.100.0 toolchain. `cargo fmt --check` and
-`cargo clippy --all-targets -- -D warnings` on
-`examples/09-async-processing/rust/` are both clean. `cargo test` passes 6
-unit tests (audit-record round-tripping, deterministic generation,
-sync-inline correctness, off-path agreement with sync-inline on the exact
-set of records, and backpressure shedding fully accounted for). `cargo
-build --release` plus `async_bench` produced
-`results/async-processing-rust.txt`, reported above as the same technique
-in Rust, not a comparison against the C++ numbers.
-
-The off-path OTLP export was confirmed live against
-`examples/09-async-processing/observability/docker-compose.yml` (the house
-`lgtm-docker-stack` destination): with the stack up and
-`CH09_OTLP_ENDPOINT` set, `ch09_batch_size_ratio` and
-`ch09_flush_duration_us_microseconds` both appear in the stack's
-Prometheus label set. That stack was brought down again immediately after
-and is not required by `demo.sh` or by either results file above.*

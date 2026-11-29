@@ -294,6 +294,11 @@ Running the identical wait-free ring through
 technique in Rust, not a comparison against the C++ numbers above, over
 the same 200,000 decisions: p50 = 389.915 us, p99 = 462.169 us, p99.9 =
 465.052 us, with `out_of_order_count` and `duplicate_count` both `0`. The
+Rust binary is built in release mode, the way anyone measuring a Rust
+program would, while the C++ numbers above come from this book's default,
+unoptimized Debug preset, so the two sets of absolute numbers differ in
+magnitude for that reason alone, well before any question of language
+speed. The
 number is real and it is here for completeness, not for a scoreboard: this
 chapter does not claim Rust is faster or slower than C++ at this task, and
 the reason to reach for the Rust lane in this book is never speed. It is
@@ -325,6 +330,19 @@ documented with exactly which single-writer discipline makes that sound;
 `Sender`/`Receiver`'s `PhantomData<Cell<()>>` field is what keeps them off
 limits to a second thread. `rust/src/bin/handoff_bench.rs` runs the same
 200,000-item trial and reports the same shape of result.
+
+## Build, run, observe
+
+```bash
+cd examples/05-wait-free-sync && ./demo.sh
+```
+
+Look for `handoff_ring_p50_us` sitting well below `handoff_mutex_p50_us`,
+the same gap holding at `handoff_ring_p99_us` and `handoff_ring_p999_us`
+against their mutex counterparts, and every one of
+`handoff_mutex_dropped_count`, `handoff_ring_dropped_count`, and both
+lanes' `out_of_order_count` and `duplicate_count` reading `0`: faster
+handoff, identical delivery.
 
 ## Trade-offs
 
@@ -381,35 +399,3 @@ splits across more than two.
 - "Rust Atomics and Locks" by Mara Bos (O'Reilly, 2023): acquire/release
   ordering and `UnsafeCell`-based concurrent structures in Rust, covering
   the same ring shape this chapter builds.
-
----
-
-*Verification status: <span class="status status--verified">verified</span>.
-C++ built with the default CMake/Conan lane; `ctest --preset default`
-passes (74 tests total, including this chapter's new `MutexHandoffQueue`,
-`SpscRingQueue`, and `HandoffTrial` GoogleTests; every prior chapter's
-tests still pass unchanged). The ASan/UBSan lane (`cmake --preset
-asan-ubsan`) builds clean and its own `ctest --preset asan-ubsan` passes
-(74 tests). Because this chapter is concurrent by definition, the TSan
-lane (`cmake --preset tsan`) was built and run both ways required: `ctest
---preset tsan` (74 tests) and the example binary itself run directly under
-TSan, with no `ThreadSanitizer` report either time.
-`examples/05-wait-free-sync/demo.sh` ran on an unprivileged, untuned
-development host and produced `results/wait-free-sync.txt` with the ring
-lane faster than the mutex lane at every percentile and every
-`dropped_count`/`out_of_order_count`/`duplicate_count` field at `0`; every
-number above was copied directly from that file. `python3 -I
-scripts/validate.py` passes (host-ids, distribution, harness-cap).
-
-Rust built against the pinned 1.100.0 toolchain. `cargo fmt --check` and
-`cargo clippy --all-targets -- -D warnings` on
-`examples/05-wait-free-sync/rust/` are both clean. `cargo test` passes 5
-unit tests (FIFO order, no loss/duplication, the full-ring boundary, and a
-real two-thread concurrent-correctness run) plus the `compile_fail` doc
-test on `Sender`, confirmed by relaxing the guard and
-watching that same test fail with "compiled successfully, but it's marked
-`compile_fail`," then reverting. `cargo build --release` plus
-`handoff_bench` produced `results/wait-free-sync-rust.txt` with
-`out_of_order_count=0` and `duplicate_count=0`; that number is reported
-above as the same technique in Rust, not a comparison against the C++
-numbers.*

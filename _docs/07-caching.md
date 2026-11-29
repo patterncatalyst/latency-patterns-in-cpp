@@ -59,9 +59,10 @@ the cost a cache exists to hide.
 
 Four eviction policies only disagree when there is something to disagree
 about. On a uniform-random trace over the 2048-key space with a 128-entry
-cache, every policy sees almost the same stream of cold, unrepeated keys
-and evicts almost at random, so the four hit ratios land within noise of
-each other. `ch07::ZipfTrace` instead draws from a Zipf distribution
+cache, every policy would see almost the same stream of cold, unrepeated
+keys and evict almost at random, so the four hit ratios would land within
+noise of each other. This chapter measures the skewed trace instead, where
+the policies have something to disagree about. `ch07::ZipfTrace` instead draws from a Zipf distribution
 (exponent 1.1), so a small hot set accounts for most of the accesses and a
 long tail accounts for the rest, the shape a handful of fast-moving SKUs
 produce against a catalog of thousands. The generator also shuffles which
@@ -86,7 +87,7 @@ oldest *insertion* is evicted, not the oldest *access*, exactly the
 distinction the measurement below isolates.
 
 **LFU** (`ch07::LfuCache`) evicts whichever key has been touched fewest
-times, via the standard constant-time structure (K. V. Shah, A. Mitra, and D.
+times, via the standard constant-time structure (K. Shah, A. Mitra, and D.
 Matani's O(1) LFU design; see "For deeper coverage"): one bucket per
 frequency and a `min_freq_` counter tracking the lowest non-empty one. A
 hit moves a key up one bucket; an eviction pops the key touched longest
@@ -273,35 +274,10 @@ tracker split by barcode hash across one worker per core.
   "SIEVE is Simpler than LRU: an Efficient Turn-Key Eviction Algorithm for
   Web Caches" (USENIX NSDI, 2024): the source of the eviction algorithm
   `ch07::SieveCache` implements.
-- K. V. Shah, A. Mitra, and D. Matani, "An O(1) algorithm for implementing
+- K. Shah, A. Mitra, and D. Matani, "An O(1) algorithm for implementing
   the LFU cache eviction scheme" (2010): the constant-time frequency-
   bucket structure `ch07::LfuCache` builds from.
 - Martin Kleppmann, *Designing Data-Intensive Applications* (O'Reilly,
   2017): caching, staleness, and materialized views in the broader context
   of a system with more than one node, the context this chapter's v2
   backlog (distributed caching and cache coherency) belongs to.
-
----
-
-*Verification status: <span class="status status--verified">verified</span>.
-C++ built with the default CMake/Conan lane; `ctest --preset default`
-passes (119 tests total, including this chapter's 33 new GoogleTests
-across `RouteResolver`, `ZipfTrace`, all four eviction policies,
-`TtlLruCache`, `Memoizer`, and `classify_dimensions`; every prior
-chapter's tests still pass unchanged). The ASan/UBSan lane (`cmake
---preset asan-ubsan`) builds clean, its own `ctest --preset asan-ubsan`
-passes (119 tests), and the example binary was run directly under that
-lane with no sanitizer report. This chapter's example is single-threaded,
-so there is no TSan lane for it (see CLAUDE.md, "Per-chapter deliverables":
-TSan applies only to the concurrency chapters).
-`examples/07-caching/demo.sh` ran on an unprivileged, untuned development
-host and produced `results/caching.txt` with every `mismatch_count` field
-at `0`, SIEVE winning hit ratio over the other three policies, and both
-TTL lanes showing a nonzero `stale_serve_count` after the simulated
-reroute (512 for the short window, 9219 for the long one); every number
-above was copied directly from that file. `python3 -I scripts/validate.py`
-passes (host-ids, distribution, harness-cap). `examples/_lib` and the
-shared line-simulator were not touched; this chapter does not route its
-trial through `LineSimulator` (the same choice the two prior chapters made
-for a technique better measured as a direct trial than as a full line
-run), so nothing about any earlier chapter changed.*

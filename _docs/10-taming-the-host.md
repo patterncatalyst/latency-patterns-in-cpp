@@ -178,7 +178,8 @@ each taming technique as a before/after inside one KVM guest; the
 magnitudes are not comparable to bare metal or to a tuned host, because
 the guest cannot isolate its vCPU threads from the host scheduler.
 
-`demo.sh tune` isolates one vCPU (`isolcpus`, `nohz_full`, `preempt=full`)
+`demo.sh tune` isolates one vCPU (`isolcpus`, `nohz_full`, `rcu_nocbs`,
+`preempt=full`)
 and reboots; `demo.sh after` then runs every lane in one pass on that boot,
 as `sudo`, each sample timing a burst of a thousand scan-to-divert passes.
 The untuned lane requests no pinning, so the scheduler leaves its burst on
@@ -203,8 +204,10 @@ of untuned. The `rt` lane holds the tightest tail, 1880 at p99.9, roughly a
 sixth of untuned's, because preemption is what this burst was actually
 losing time to and `SCHED_FIFO` addresses it head on. `mlock` alone matches
 the median but not the tail: it removes page-fault stalls, which were not
-this workload's bottleneck. At p99.9 the tamed lanes separate by a few
-milliseconds, around the resolution of twenty samples at that quantile, so
+this workload's bottleneck. At p99.9 only the real-time lane's tail pulls
+clearly ahead, about two milliseconds below the other tamed lanes, which
+sit within tens of microseconds of each other, a spread around the
+resolution of twenty samples at that quantile, so
 the result to read is the shared roughly fourfold median drop and the
 collapse of the untuned tail, not the fine ordering among the tamed lanes.
 

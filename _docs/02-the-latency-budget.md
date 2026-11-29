@@ -290,20 +290,3 @@ just named as the heaviest one on the line.
 - Pekka Enberg, *Latency: Reduce Delay in Software Systems* (Manning, 2025):
   this guide's reference work for chapter arc and technique coverage; see
   `bibliography.md`.
-
----
-
-*Verification status: <span class="status status--verified">verified</span>.
-Built with the default CMake/Conan lane; `ctest --preset default` passes,
-including the new `PipelineTimingHarness`, stage-workload, and `budget_model`
-GoogleTests, with the prior chapters' tests still green. The ASan/UBSan lane (`cmake --preset asan-ubsan`) builds clean,
-its own `ctest --preset asan-ubsan` passes, and the example binary runs
-clean under that lane with no sanitizer report.
-`examples/02-latency-budget/demo.sh` ran on an unprivileged, untuned
-development host and produced `results/budget-decomposition.txt` with scan
-as the dominant per-stage cost and `scan_to_divert` far under the 750
-millisecond deadline, the effect this chapter claims. Every measured number
-above was copied directly from that results file; the Little's Law and
-Amdahl's Law figures are clearly marked modelling estimates inside `model`
-blocks, never reported as measured latencies. `python3 -I
-scripts/validate.py` passes (host-ids, distribution, harness-cap).*
