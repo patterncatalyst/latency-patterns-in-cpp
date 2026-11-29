@@ -1,0 +1,8 @@
+{
+  "name": "latency-patterns-decks",
+  "private": true,
+  "description": "Companion conference decks for Latency: A Practical Guide in C++",
+  "dependencies": {
+    "pptxgenjs": "^4.0.1"
+  }
+}
