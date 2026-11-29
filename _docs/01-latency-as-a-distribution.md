@@ -330,22 +330,3 @@ how many parcels should be in flight against it.
   backfill idea in production-grade tooling; this guide's
   `LatencyRecorder` is a minimal, from-scratch version sized to be read end
   to end in one sitting, not a replacement for it.
-
----
-
-*Verification status: <span class="status status--verified">verified</span>.
-Built with the default CMake/Conan lane; `ctest --preset default` passes,
-including the new `LoadedScanStage` and `distribution_stats` GoogleTests.
-The ASan/UBSan lane (`cmake --preset asan-ubsan`) builds clean, its own
-`ctest --preset asan-ubsan` passes, and the example binary itself was run
-under that lane with no sanitizer report.
-`examples/01-latency-as-a-distribution/demo.sh` was run on an unprivileged,
-untuned development host and produced
-`results/loaded-distribution.txt` with a naive mean far above the naive
-median, a naive p99 that misses the stall population outright, and a
-corrected p99 that moves into that population, which is the effect this
-chapter claims; the naive p99.9, which already caught the stall without
-correction, barely moves, and the text above says so rather than
-overstating the correction's reach. Every number quoted in this chapter was
-copied directly from that results file. `python3 -I scripts/validate.py`
-passes (host-ids, distribution, harness-cap).*

@@ -280,28 +280,3 @@ tracker split by barcode hash across one worker per core.
   2017): caching, staleness, and materialized views in the broader context
   of a system with more than one node, the context this chapter's v2
   backlog (distributed caching and cache coherency) belongs to.
-
----
-
-*Verification status: <span class="status status--verified">verified</span>.
-C++ built with the default CMake/Conan lane; `ctest --preset default`
-passes (119 tests total, including this chapter's 33 new GoogleTests
-across `RouteResolver`, `ZipfTrace`, all four eviction policies,
-`TtlLruCache`, `Memoizer`, and `classify_dimensions`; every prior
-chapter's tests still pass unchanged). The ASan/UBSan lane (`cmake
---preset asan-ubsan`) builds clean, its own `ctest --preset asan-ubsan`
-passes (119 tests), and the example binary was run directly under that
-lane with no sanitizer report. This chapter's example is single-threaded,
-so there is no TSan lane for it (see CLAUDE.md, "Per-chapter deliverables":
-TSan applies only to the concurrency chapters).
-`examples/07-caching/demo.sh` ran on an unprivileged, untuned development
-host and produced `results/caching.txt` with every `mismatch_count` field
-at `0`, SIEVE winning hit ratio over the other three policies, and both
-TTL lanes showing a nonzero `stale_serve_count` after the simulated
-reroute (512 for the short window, 9219 for the long one); every number
-above was copied directly from that file. `python3 -I scripts/validate.py`
-passes (host-ids, distribution, harness-cap). `examples/_lib` and the
-shared line-simulator were not touched; this chapter does not route its
-trial through `LineSimulator` (the same choice the two prior chapters made
-for a technique better measured as a direct trial than as a full line
-run), so nothing about any earlier chapter changed.*

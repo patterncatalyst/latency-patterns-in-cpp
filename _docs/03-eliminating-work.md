@@ -294,21 +294,3 @@ lookup allocates to how a parcel's own data is laid out in memory.
   Systems: Three Easy Pieces* (Arpaci-Dusseau Books, 2018; free at
   ostep.org): the virtual-memory chapters covering demand paging and why a
   page's first touch, not its allocation, is where its real cost lands.
-
----
-
-*Verification status: <span class="status status--verified">verified</span>.
-Built with the default CMake/Conan lane; `ctest --preset default` passes (56
-tests total across every chapter, including this chapter's new
-`divert_manifest` and before/after-agreement GoogleTests; every prior
-chapter's tests still pass unchanged). The ASan/UBSan lane
-(`cmake --preset asan-ubsan`) builds clean, its own
-`ctest --preset asan-ubsan` passes, and the example binary runs clean under
-that lane with no sanitizer report.
-`examples/03-eliminating-work/demo.sh` ran on an unprivileged, untuned
-development host and produced `results/eliminating-work.txt` with the
-before lane several times slower than the after lane at every percentile
-and `chute_mismatches=0`, the effect and the behavioral guarantee this
-chapter claims. Every measured number above was copied directly from that
-results file. `python3 -I scripts/validate.py` passes (host-ids,
-distribution, harness-cap).*

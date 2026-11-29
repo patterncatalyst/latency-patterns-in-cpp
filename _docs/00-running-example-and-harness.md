@@ -313,15 +313,3 @@ changes once the correction for coordinated omission, built into
 - Gil Tene, "How NOT to Measure Latency" (conference talk, Azul Systems):
   the source for the coordinated-omission correction `LatencyRecorder`
   implements.
-
----
-
-*Verification status: <span class="status status--verified">verified</span>.
-Built with the default CMake/Conan lane; `ctest --preset default` passes,
-including the new `RecordingProbe` tests. `examples/00-running-example/demo.sh`
-was run on an unprivileged, untuned development host and produced
-`results/baseline.txt` with a non-empty, non-uniform distribution whose
-percentiles sit under the configured deadline, which is the effect this
-chapter claims. The percentile and histogram numbers above are copied
-directly from that results file. `python3 -I scripts/validate.py` passes
-(host-ids, distribution, harness-cap).*

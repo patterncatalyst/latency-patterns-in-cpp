@@ -234,6 +234,20 @@ pin itself to one logical CPU (`ch08::pin_current_thread_best_effort`,
 ordinary unprivileged `sched_setaffinity` on its own thread, never the
 host); a sandboxed host that refuses the call still runs correctly.
 
+## Build, run, observe
+
+```bash
+cd examples/08-shard-per-core && ./demo.sh
+```
+
+Look for `sharded_throughput_items_per_sec` several times
+`shared_lock_throughput_items_per_sec`, every `sharded_*` percentile below
+the matching `shared_lock_*` one, and
+`sharded_vs_shared_lock_state_mismatch_count` reading `0`. In the skew
+trial, watch `skew_after_hot_vs_max_other_ratio` collapse toward `1.00`
+from `skew_before_hot_vs_max_other_ratio`: the reassignment levels the
+shards without a shared lock.
+
 ## Trade-offs
 
 Shard-per-core is not free, and not always the right call. A query that
@@ -288,25 +302,3 @@ system without the watching itself becoming the next bottleneck.
   Art of Multiprocessor Programming*, 2nd ed. (Morgan Kaufmann): the
   formal treatment of partitioned, lock-free designs this chapter's
   tracker is one concrete instance of.
-
----
-
-*Verification status: <span class="status status--verified">verified</span>.
-C++ built with the default CMake/Conan lane; `ctest --preset default`
-passes, including this chapter's 29 new GoogleTests across routing, both
-trackers, both trial runners, and skew detection, with every prior
-chapter's tests still green. The ASan/UBSan lane builds clean, its own
-`ctest --preset asan-ubsan` passes, and the example binary runs clean
-under it. Because this chapter is concurrent by definition, the TSan lane
-was also built: `ctest --preset tsan` passes, this chapter's test binary
-was additionally run 20 times in a direct loop outside ctest, and the
-example binary itself ran directly under TSan, with zero
-`ThreadSanitizer` reports across all of it.
-`examples/08-shard-per-core/demo.sh` ran on an unprivileged, untuned
-development host and produced `results/shard-per-core.txt` with
-`sharded_vs_shared_lock_state_mismatch_count` at `0`; every number above
-was copied directly from that file. `python3 -I scripts/validate.py`
-passes (host-ids, distribution, harness-cap). `examples/_lib` and the
-shared line-simulator were not touched; like "Exploiting concurrency" and
-"Caching," this chapter measures a direct trial rather than a full
-`LineSimulator` run, so nothing about any earlier chapter changed.*

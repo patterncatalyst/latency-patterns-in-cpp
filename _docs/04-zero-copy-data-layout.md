@@ -347,23 +347,3 @@ where their data sits to how they hand work to each other without a lock.
 - Herb Sutter, "Machine Architecture: Things Your Programming Language
   Never Told You" (talk, 2007): array-of-structs versus struct-of-arrays,
   and why the gap between them grows with the width of the struct.
-
----
-
-*Verification status: <span class="status status--verified">verified</span>.
-Built with the default CMake/Conan lane; `ctest --preset default` passes,
-including this chapter's new `layout_scan_stage` and `false_sharing`
-GoogleTests, with every prior chapter's tests still green. The ASan/UBSan lane (`cmake --preset asan-ubsan`) builds
-clean, its own `ctest --preset asan-ubsan` passes, and the example binary
-runs clean under that lane with no sanitizer report. Because this
-chapter's false-sharing lane is multithreaded, the TSan lane (`cmake
---preset tsan`) was also built and run directly against the example
-binary, with no data-race report.
-`examples/04-zero-copy-layout/demo.sh` ran on an unprivileged, untuned
-development host and produced `results/zero-copy-layout.txt` with the
-ledger's before lane consistently slower than the after lane at every
-percentile, the unpadded counters consistently slower than the padded
-counters, and both `chute_mismatches=0` and the two `*_count_mismatches`
-fields at `0`. Every number above was copied directly from that results
-file. `python3 -I scripts/validate.py` passes (host-ids, distribution,
-harness-cap).*
