@@ -1,0 +1,50 @@
+2026-11-29 22:36:09.402 [info] [ch12-inter-vm-ipc] vsock-client: connected to cid=2 port=9999
+# Chapter 12 inter-vm-ipc vsock run: one parcel handoff
+# record round trip per iteration, timed on this client's own
+# steady_clock (so no cross-machine clock skew enters the
+# number). vsock_one_way_* below is vsock_rtt_*/2, reported
+# separately and labelled: only the round trip is ever actually
+# measured.
+profile_label=ipc-vsock
+cpu_class=2-vCPU KVM guest
+governor=unknown
+pinning=vsock
+isolation=none
+virt=kvm-guest
+kernel=6.19
+kernel_rt=no
+transport=vsock
+record_bytes=64
+iteration_count=20000
+warmup_count=1000
+protocol_errors=0
+cid=2
+port=9999
+vsock_sample_count=20000
+vsock_rtt_p50_us=163.129
+vsock_rtt_p99_us=5556.484
+vsock_rtt_p999_us=9318.210
+vsock_one_way_p50_us=81.564
+vsock_one_way_p99_us=2778.242
+vsock_one_way_p999_us=4659.105
+# vsock rtt histogram (bucket range in microseconds, count, bar)
+    34.018 us -    726.596 us | ######################################## 15543
+   726.596 us -   1419.174 us | ### 1523
+  1419.174 us -   2111.752 us | ## 858
+  2111.752 us -   2804.329 us | # 501
+  2804.329 us -   3496.907 us | ## 878
+  3496.907 us -   4189.485 us |  287
+  4189.485 us -   4882.063 us |  112
+  4882.063 us -   5574.641 us |  99
+  5574.641 us -   6267.219 us |  88
+  6267.219 us -   6959.797 us |  44
+  6959.797 us -   7652.374 us |  14
+  7652.374 us -   8344.952 us |  18
+  8344.952 us -   9037.530 us |  13
+  9037.530 us -   9730.108 us |  7
+  9730.108 us -  10422.686 us |  2
+ 10422.686 us -  11115.264 us |  2
+ 11115.264 us -  11807.841 us |  0
+ 11807.841 us -  12500.419 us |  7
+ 12500.419 us -  13192.997 us |  1
+ 13192.997 us -  13885.575 us |  3

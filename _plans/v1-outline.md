@@ -47,3 +47,19 @@ internode colocation and the network-stack deep-dive; kernel-bypass transport
 workshop spin-off. Reason: each needs a cluster or a real NIC to measure, or,
 for the predictive techniques, has an effect too small to see on an untuned
 laptop.
+
+## v2, in progress (appendices)
+
+v2 has begun as an appendix track that reaches past the single-box spine:
+
+- **Appendix A (r10): inter-VM shared-memory IPC, measured.** The one piece of
+  the "across machines" story that is measurable on this host without new
+  hardware: two throwaway KVM guests share one `ivshmem-plain` region backed by
+  `/dev/shm`, and a handoff round-trip is timed over shared memory, a vsock
+  socket, and a shared filesystem. Still unprivileged, still no host change.
+- Appendix B (r11): cross-host RDMA, conceptual plus a soft-RoCE functional
+  demo (no performance lane; no RDMA NIC or second host here).
+- Appendix C (r12): the same architecture on OpenShift Virtualization,
+  conceptual only (no cluster or SR-IOV hardware to deploy against).
+
+The frozen v1 (Ch0 through Ch11) stays unchanged; appendices are additive.
