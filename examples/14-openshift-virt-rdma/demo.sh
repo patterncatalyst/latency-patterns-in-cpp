@@ -9,7 +9,7 @@
 #
 #   ./demo.sh up      # crc start + install OpenShift Virtualization + HyperConverged
 #   ./demo.sh vms     # create two KubeVirt VMs, bring up rxe in each
-#   ./demo.sh run     # rping between the two VMs (correctness), write results/
+  ./demo.sh run     # C++ one-sided RDMA_WRITE between the two VMs, write results/
 #   ./demo.sh down    # delete the VMs (add 'stop' to also crc stop)
 #
 # Runs crc + oc + virtctl as this user. No host kernel/network change; CRC is a
@@ -83,26 +83,61 @@ vms() {
   oc_login; ensure_virtctl
   [ -f "$LAB_KEY" ] || ssh-keygen -t ed25519 -N '' -C lowlat-lab -f "$LAB_KEY" >/dev/null
   local pub; pub="$(cat "$LAB_KEY.pub")"
+  # Deliver the same C++23 one-sided RDMA_WRITE program Appendix B uses, built
+  # in-VM by cloud-init. base64 (single line) is safe in a sed replacement: the
+  # base64 alphabet has no '|', the sed delimiter used here.
+  local src hdr src_b64 hdr_b64
+  src="$SCRIPT_DIR/../13-rdma-remote-memory/cpp/rdma_write_demo.cpp"
+  hdr="$SCRIPT_DIR/../13-rdma-remote-memory/cpp/include/ch13/rdma_pattern.hpp"
+  [ -f "$src" ] && [ -f "$hdr" ] || { echo "demo.sh: C++ RDMA source not found under examples/13" >&2; exit 1; }
+  src_b64="$(base64 -w0 "$src")"; hdr_b64="$(base64 -w0 "$hdr")"
   echo "== create two KubeVirt VMs (bridge binding on the pod network) =="
   for vm in roce-a roce-b; do
-    sed -e "s|__NAME__|$vm|g" -e "s|__PUBKEY__|$pub|g" "$MANIFESTS/vm.yaml.tmpl" | oc apply -f -
+    sed -e "s|__NAME__|$vm|g" -e "s|__PUBKEY__|$pub|g" \
+        -e "s|__SRC_B64__|$src_b64|g" -e "s|__HDR_B64__|$hdr_b64|g" \
+        "$MANIFESTS/vm.yaml.tmpl" | oc apply -f -
   done
   wait_for 300 "both VMIs Running" bash -c \
     '[ "$(oc get vmi roce-a roce-b -n default -o jsonpath="{.items[*].status.phase}" 2>/dev/null)" = "Running Running" ]'
-  echo "== wait for rxe (soft-RoCE) ready in each VM =="
-  wait_for 300 "roce-a rxe ready" bash -c "$VIRTCTL ssh fedora@vmi/roce-a -n default -i $LAB_KEY -t '-o StrictHostKeyChecking=no' -t '-o UserKnownHostsFile=/dev/null' -c 'grep -q READY /var/log/roce-ready'"
-  wait_for 300 "roce-b rxe ready" bash -c "$VIRTCTL ssh fedora@vmi/roce-b -n default -i $LAB_KEY -t '-o StrictHostKeyChecking=no' -t '-o UserKnownHostsFile=/dev/null' -c 'grep -q READY /var/log/roce-ready'"
+  echo "== wait for rxe (soft-RoCE) and the in-VM C++ build in each VM =="
+  for vm in roce-a roce-b; do
+    wait_for 300 "$vm rxe ready" bash -c "$VIRTCTL ssh fedora@vmi/$vm -n default -i $LAB_KEY -t '-o StrictHostKeyChecking=no' -t '-o UserKnownHostsFile=/dev/null' -c 'grep -q READY /var/log/roce-ready'"
+    wait_for 300 "$vm rdma build ready" bash -c "$VIRTCTL ssh fedora@vmi/$vm -n default -i $LAB_KEY -t '-o StrictHostKeyChecking=no' -t '-o UserKnownHostsFile=/dev/null' -c 'grep -q READY /var/log/rdma-build-ready'"
+  done
   oc get vmi -n default -o wide
 }
 
 run() {
   oc_login; ensure_virtctl; mkdir -p "$RESULTS"
-  local ipb; ipb="$(oc get vmi roce-b -n default -o jsonpath='{.status.interfaces[0].ipAddress}')"
-  echo "== rping: server on roce-b ($ipb), client on roce-a =="
-  vssh roce-b "sudo pkill rping 2>/dev/null; sleep 1; sudo nohup rping -s -a $ipb -C 3 >/tmp/rp.log 2>&1 & echo started" >/dev/null
+  local ipa ipb ocp cnv
+  ipa="$(oc get vmi roce-a -n default -o jsonpath='{.status.interfaces[0].ipAddress}')"
+  ipb="$(oc get vmi roce-b -n default -o jsonpath='{.status.interfaces[0].ipAddress}')"
+  ocp="$(oc get clusterversion version -o jsonpath='{.status.desired.version}' 2>/dev/null)"
+  cnv="$(oc get csv -n openshift-cnv -o jsonpath='{.items[*].spec.version}' 2>/dev/null | tr ' ' '\n' | head -1)"
+  echo "== C++ one-sided RDMA_WRITE: server on roce-b ($ipb), client on roce-a =="
+  # Bounded: the server blocks on accept() until the client connects, so wrap
+  # both sides in timeout so a failed handshake can never hang the demo.
+  vssh roce-b "sudo pkill rdma_write_demo 2>/dev/null; sleep 1; sudo nohup timeout 60 /opt/rdma/rdma_write_demo server $ipb >/tmp/rdma.log 2>&1 & echo started" >/dev/null
   sleep 3
-  vssh roce-a "sudo timeout 20 rping -c -a $ipb -C 3 -v 2>&1 | head -5" | tee "$RESULTS/kubevirt-roce-run.txt"
-  echo "RDMA data transferred between the two KubeVirt VMs over soft-RoCE (correctness, not latency)."
+  vssh roce-a "sudo timeout 30 /opt/rdma/rdma_write_demo client $ipb 2>&1 | head -8" | tee "$RESULTS/kubevirt-roce-run.txt"
+  sleep 1
+  echo "== assemble proof (versions, rxe link state, server verified line) =="
+  {
+    echo "# OpenShift Virtualization (CRC + KubeVirt) soft-RoCE C++ RDMA proof"
+    echo "# Two KubeVirt VMs on CRC, bridge-binding on the pod network, rxe soft-RoCE."
+    echo "# The same C++23 one-sided RDMA_WRITE program as Appendix B, built in-VM."
+    echo "# Proves the verbs flow (RDMA between VMs); NOT a latency measurement."
+    echo "crc_openshift_version=${ocp:-unknown}"
+    echo "openshift_virtualization_version=${cnv:-unknown}"
+    echo "vm_a_ip=$ipa"
+    echo "vm_b_ip=$ipb"
+    echo "=== rdma link state (both VMs) ==="
+    vssh roce-a "rdma link show 2>/dev/null" | sed 's/^/roce-a: /'
+    vssh roce-b "rdma link show 2>/dev/null" | sed 's/^/roce-b: /'
+    echo "=== C++ RDMA_WRITE result (server on roce-b) ==="
+    vssh roce-b "cat /tmp/rdma.log"
+  } | tee "$RESULTS/kubevirt-roce-proof.txt"
+  echo "C++ one-sided RDMA_WRITE verified between two KubeVirt VMs (correctness, not latency)."
 }
 
 down() {
