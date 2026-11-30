@@ -102,8 +102,8 @@ growpart:
   devices: ['/']
 package_update: true
 runcmd:
-  - [ bash, -c, "dnf -y install rdma-core librdmacm-utils libibverbs-utils libibverbs-devel librdmacm-devel gcc kernel-modules-extra-\$(uname -r) >>/var/log/lab-rdma-install.log 2>&1 || true" ]
-  - [ bash, -c, "umask 022; : > /var/log/lab-ready; if modprobe rdma_rxe 2>/dev/null && command -v rping >/dev/null 2>&1 && command -v gcc >/dev/null 2>&1; then echo 'rdma: present (rxe + rping + gcc)' >> /var/log/lab-ready; echo 'lab-ready: READY' >> /var/log/lab-ready; else echo 'rdma: INCOMPLETE (see /var/log/lab-rdma-install.log)' >> /var/log/lab-ready; echo 'lab-ready: INCOMPLETE' >> /var/log/lab-ready; fi" ]
+  - [ bash, -c, "dnf -y install rdma-core librdmacm-utils libibverbs-utils libibverbs-devel librdmacm-devel gcc gcc-c++ kernel-modules-extra-\$(uname -r) >>/var/log/lab-rdma-install.log 2>&1 || true" ]
+  - [ bash, -c, "umask 022; : > /var/log/lab-ready; if modprobe rdma_rxe 2>/dev/null && command -v g++ >/dev/null 2>&1; then echo 'rdma: present (rxe + g++)' >> /var/log/lab-ready; echo 'lab-ready: READY' >> /var/log/lab-ready; else echo 'rdma: INCOMPLETE (see /var/log/lab-rdma-install.log)' >> /var/log/lab-ready; echo 'lab-ready: INCOMPLETE' >> /var/log/lab-ready; fi" ]
 EOF
   printf 'instance-id: %s\nlocal-hostname: %s\n' "$name" "$name" > "$metadata"
   cloud-localds "$seed" "$userdata" "$metadata"

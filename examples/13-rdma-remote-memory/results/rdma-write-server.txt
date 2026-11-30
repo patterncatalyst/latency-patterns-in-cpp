@@ -1,4 +1,4 @@
 server: listening on 198.51.100.2:7471
-server: connection established, buffer at 0xb173c50 exposed with rkey 0x3d1
+server: established, buffer exposed with rkey 0x352
 server: done signal received, verifying buffer contents
 RDMA WRITE verified: 4096 bytes matched

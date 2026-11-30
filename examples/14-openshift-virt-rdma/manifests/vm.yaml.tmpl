@@ -1,8 +1,13 @@
-# A KubeVirt VM for the soft-RoCE RDMA demo. Placeholders __NAME__ and
-# __PUBKEY__ are filled by demo.sh. Key choice: bridge binding on the pod
-# network (NOT masquerade). Masquerade gives every VM the same 10.0.2.2 behind
-# NAT, so two VMs cannot address each other; bridge binding gives each VM a
-# distinct, directly reachable pod IP, which is what VM-to-VM RDMA needs.
+# A KubeVirt VM for the soft-RoCE RDMA demo. Placeholders __NAME__, __PUBKEY__,
+# __SRC_B64__, and __HDR_B64__ are filled by demo.sh. Key choice: bridge binding
+# on the pod network (NOT masquerade). Masquerade gives every VM the same
+# 10.0.2.2 behind NAT, so two VMs cannot address each other; bridge binding gives
+# each VM a distinct, directly reachable pod IP, which is what VM-to-VM RDMA needs.
+#
+# The same C++23 one-sided RDMA_WRITE program used by the cross-host appendix
+# (examples/13-rdma-remote-memory/cpp/rdma_write_demo.cpp) is delivered into each
+# VM through cloud-init (base64 in write_files) and built in-VM at boot, so both
+# appendices run the identical program rather than a stock tool.
 apiVersion: kubevirt.io/v1
 kind: VirtualMachine
 metadata:
@@ -41,7 +46,15 @@ spec:
               chpasswd: { expire: False }
               ssh_authorized_keys:
                 - __PUBKEY__
+              write_files:
+                - path: /opt/rdma/rdma_write_demo.cpp
+                  encoding: b64
+                  content: __SRC_B64__
+                - path: /opt/rdma/ch13/rdma_pattern.hpp
+                  encoding: b64
+                  content: __HDR_B64__
               runcmd:
-                - [ bash, -c, "dnf -y install rdma-core librdmacm-utils libibverbs-utils >/var/log/rdma-inst.log 2>&1 || true" ]
+                - [ bash, -c, "dnf -y install rdma-core libibverbs-devel librdmacm-devel gcc-c++ >/var/log/rdma-inst.log 2>&1 || true" ]
+                - [ bash, -c, "g++ -std=c++23 -O2 -I/opt/rdma -o /opt/rdma/rdma_write_demo /opt/rdma/rdma_write_demo.cpp -libverbs -lrdmacm >/var/log/rdma-build.log 2>&1 && echo READY > /var/log/rdma-build-ready || echo FAILED > /var/log/rdma-build-ready" ]
                 - [ bash, -c, "modprobe rdma_rxe 2>>/var/log/rxe.log; ifc=$(ip -o -4 route show to default | awk '{print $5; exit}'); sudo rdma link add rxe0 type rxe netdev $ifc 2>>/var/log/rxe.log" ]
                 - [ bash, -c, "if rdma link show 2>/dev/null | grep -q ACTIVE; then echo READY > /var/log/roce-ready; else echo INCOMPLETE > /var/log/roce-ready; fi" ]

@@ -1,2 +1,2 @@
-client: connected, remote buffer at 0xb173c50, rkey 0x3d1
+client: connected, remote buffer rkey 0x352
 client: RDMA_WRITE completed locally, sending done signal
