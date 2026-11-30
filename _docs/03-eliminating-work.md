@@ -284,7 +284,7 @@ lookup allocates to how a parcel's own data is laid out in memory.
 
 - Pekka Enberg, *Latency: Reduce Delay in Software Systems* (Manning, 2025):
   this guide's reference work for chapter arc and technique coverage; see
-  `bibliography.md`.
+  the [bibliography]({{ '/bibliography/' | relative_url }}).
 - Thomas H. Cormen, Charles E. Leiserson, Ronald L. Rivest, and Clifford
   Stein, *Introduction to Algorithms*, 3rd edition (MIT Press, 2009): the
   average-case analysis behind a hash table's O(1) lookup, and why that

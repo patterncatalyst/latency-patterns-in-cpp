@@ -393,7 +393,7 @@ development host itself.
 
 - Pekka Enberg, *Latency: Reduce Delay in Software Systems* (Manning,
   2025): this guide's reference work for chapter arc and coverage; see
-  `bibliography.md`.
+  the [bibliography]({{ '/bibliography/' | relative_url }}).
 - Jens Axboe, "Efficient IO with io_uring" (kernel.dk): the `io_uring`
   design document, from the engineer who built it into the Linux kernel.
 - "Asynchronous Programming in Rust" (rust-lang.github.io/async-book): the

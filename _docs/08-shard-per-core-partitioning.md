@@ -293,7 +293,7 @@ system without the watching itself becoming the next bottleneck.
 
 - Pekka Enberg, *Latency: Reduce Delay in Software Systems* (Manning,
   2025): this guide's reference work for chapter arc and technique
-  coverage; see `bibliography.md`.
+  coverage; see the [bibliography]({{ '/bibliography/' | relative_url }}).
 - Martin Kleppmann, *Designing Data-Intensive Applications* (O'Reilly,
   2017): horizontal and vertical partitioning, request routing, and
   rebalancing across more than one node, the context this chapter's

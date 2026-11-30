@@ -298,7 +298,7 @@ it, host or VM, and its measured effect, not a new technique of its own.
 
 - Pekka Enberg, *Latency: Reduce Delay in Software Systems* (Manning,
   2025): this guide's reference work for chapter arc and coverage; see
-  `bibliography.md`.
+  the [bibliography]({{ '/bibliography/' | relative_url }}).
 - "No-op Scheduling-Clock Interrupts" / `nohz_full` (kernel.org,
   `Documentation/timers/no_hz.rst`): the kernel's own explanation of what
   isolating a CPU's timer tick removes, and what it still cannot remove
