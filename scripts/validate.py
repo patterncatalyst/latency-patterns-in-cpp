@@ -73,12 +73,16 @@ def _load_scrub_module():
 # default network: the Ch10 lab boots the guest with -nic user, where qemu
 # always hands out 10.0.2.0/24 (gateway 10.0.2.2, DNS 10.0.2.3, guest
 # 10.0.2.15). Those are fixed qemu constants on every machine, not this host's
-# addressing, so the lab scripts naming them leaks nothing.
+# addressing, so the lab scripts naming them leaks nothing. Plus OpenShift Local
+# (CRC)'s default pod network 10.217.0.0/22: every CRC cluster hands its pods and
+# KubeVirt VMs addresses from that range (the Appendix C demo records two), so it
+# is a fixed CRC constant, not this host's addressing, same as the SLIRP case.
 _DOCUMENTATION_NETS = (
     ipaddress.ip_network("192.0.2.0/24"),
     ipaddress.ip_network("198.51.100.0/24"),
     ipaddress.ip_network("203.0.113.0/24"),
     ipaddress.ip_network("10.0.2.0/24"),
+    ipaddress.ip_network("10.217.0.0/22"),
 )
 
 
