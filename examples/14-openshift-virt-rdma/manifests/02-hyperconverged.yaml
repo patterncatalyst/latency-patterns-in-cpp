@@ -1,0 +1,8 @@
+# Deploys the KubeVirt components (virt-api, virt-controller, virt-handler, ...).
+# Apply after the operator CSV succeeds, then wait for Available=True.
+apiVersion: hco.kubevirt.io/v1beta1
+kind: HyperConverged
+metadata:
+  name: kubevirt-hyperconverged
+  namespace: openshift-cnv
+spec: {}

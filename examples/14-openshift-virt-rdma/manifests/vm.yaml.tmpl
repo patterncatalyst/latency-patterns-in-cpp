@@ -1,0 +1,47 @@
+# A KubeVirt VM for the soft-RoCE RDMA demo. Placeholders __NAME__ and
+# __PUBKEY__ are filled by demo.sh. Key choice: bridge binding on the pod
+# network (NOT masquerade). Masquerade gives every VM the same 10.0.2.2 behind
+# NAT, so two VMs cannot address each other; bridge binding gives each VM a
+# distinct, directly reachable pod IP, which is what VM-to-VM RDMA needs.
+apiVersion: kubevirt.io/v1
+kind: VirtualMachine
+metadata:
+  name: __NAME__
+  namespace: default
+spec:
+  runStrategy: Always
+  template:
+    metadata:
+      labels: { rdma-demo: "true" }
+    spec:
+      domain:
+        resources:
+          requests: { memory: 2Gi }
+        devices:
+          disks:
+            - name: containerdisk
+              disk: { bus: virtio }
+            - name: cloudinit
+              disk: { bus: virtio }
+          interfaces:
+            - name: default
+              bridge: {}
+      networks:
+        - name: default
+          pod: {}
+      volumes:
+        - name: containerdisk
+          containerDisk:
+            image: quay.io/kubevirt/fedora-cloud-container-disk-demo:latest
+        - name: cloudinit
+          cloudInitNoCloud:
+            userData: |
+              #cloud-config
+              password: fedora
+              chpasswd: { expire: False }
+              ssh_authorized_keys:
+                - __PUBKEY__
+              runcmd:
+                - [ bash, -c, "dnf -y install rdma-core librdmacm-utils libibverbs-utils >/var/log/rdma-inst.log 2>&1 || true" ]
+                - [ bash, -c, "modprobe rdma_rxe 2>>/var/log/rxe.log; ifc=$(ip -o -4 route show to default | awk '{print $5; exit}'); sudo rdma link add rxe0 type rxe netdev $ifc 2>>/var/log/rxe.log" ]
+                - [ bash, -c, "if rdma link show 2>/dev/null | grep -q ACTIVE; then echo READY > /var/log/roce-ready; else echo INCOMPLETE > /var/log/roce-ready; fi" ]
