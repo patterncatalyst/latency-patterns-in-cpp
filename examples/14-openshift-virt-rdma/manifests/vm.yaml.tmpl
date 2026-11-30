@@ -37,8 +37,12 @@ spec:
           pod: {}
       volumes:
         - name: containerdisk
+          # Maintained current Fedora (matches the cross-host lab's Fedora 44):
+          # the old kubevirt fedora-cloud demo disk is Fedora 32 (EOL), whose
+          # kernel lacks rdma_rxe and whose dnf repos are dead, so neither the
+          # module nor the in-VM C++ build works on it.
           containerDisk:
-            image: quay.io/kubevirt/fedora-cloud-container-disk-demo:latest
+            image: quay.io/containerdisks/fedora:44
         - name: cloudinit
           cloudInitNoCloud:
             secretRef:

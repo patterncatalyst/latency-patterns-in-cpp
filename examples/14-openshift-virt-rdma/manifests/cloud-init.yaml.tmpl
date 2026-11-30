@@ -17,7 +17,7 @@ write_files:
     encoding: b64
     content: __HDR_B64__
 runcmd:
-  - [ bash, -c, "dnf -y install rdma-core libibverbs-devel librdmacm-devel gcc-c++ >/var/log/rdma-inst.log 2>&1 || true" ]
+  - [ bash, -c, "dnf -y install rdma-core libibverbs-devel librdmacm-devel gcc-c++ kernel-modules-extra-$(uname -r) >/var/log/rdma-inst.log 2>&1 || true" ]
   - [ bash, -c, "g++ -std=c++23 -O2 -I/opt/rdma -o /opt/rdma/rdma_write_demo /opt/rdma/rdma_write_demo.cpp -libverbs -lrdmacm >/var/log/rdma-build.log 2>&1 && echo READY > /var/log/rdma-build-ready || echo FAILED > /var/log/rdma-build-ready" ]
   - [ bash, -c, "modprobe rdma_rxe 2>>/var/log/rxe.log; ifc=$(ip -o -4 route show to default | awk '{print $5; exit}'); sudo rdma link add rxe0 type rxe netdev $ifc 2>>/var/log/rxe.log" ]
   - [ bash, -c, "if rdma link show 2>/dev/null | grep -q ACTIVE; then echo READY > /var/log/roce-ready; else echo INCOMPLETE > /var/log/roce-ready; fi" ]
