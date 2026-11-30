@@ -8,8 +8,8 @@
 # fabric; CRC is single-node, so live migration and HA do not apply either.
 #
 #   ./demo.sh up      # crc start + install OpenShift Virtualization + HyperConverged
-#   ./demo.sh vms     # create two KubeVirt VMs, bring up rxe in each
-  ./demo.sh run     # C++ one-sided RDMA_WRITE between the two VMs, write results/
+#   ./demo.sh vms     # create two KubeVirt VMs, build the C++ demo, bring up rxe
+#   ./demo.sh run     # C++ one-sided RDMA_WRITE between the two VMs, write results/
 #   ./demo.sh down    # delete the VMs (add 'stop' to also crc stop)
 #
 # Runs crc + oc + virtctl as this user. No host kernel/network change; CRC is a
@@ -65,8 +65,13 @@ wait_for() {  # seconds  description  command...
 }
 
 up() {
+  need crc; need oc
+  echo "== crc up (cluster) =="
+  # `crc status` exits 0 even when the cluster is Stopped, so key off the
+  # OpenShift line, not the exit code. Start before oc_login: a stopped cluster
+  # has no credentials to read yet.
+  crc status 2>/dev/null | grep -qE "^OpenShift:[[:space:]]+Running" || crc start
   oc_login
-  echo "== crc up (cluster) =="; crc status >/dev/null 2>&1 || crc start
   echo "== wait for the redhat-operators catalog (reconnects after a cold start) =="
   wait_for 300 "redhat-operators catalog READY" bash -c \
     '[ "$(oc get catalogsource redhat-operators -n openshift-marketplace -o jsonpath="{.status.connectionState.lastObservedState}")" = READY ]'
