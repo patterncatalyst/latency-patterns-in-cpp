@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 690" font-family="'Red Hat Text', system-ui, sans-serif" role="img">
+<defs><marker id="a" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="9" markerHeight="9" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#555"/></marker><marker id="am" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="9" markerHeight="9" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#b8650a"/></marker></defs>
+<rect x="40" y="70" width="1020" height="600" rx="12" fill="#fafafa" stroke="#ddd"/>
+<text x="52" y="90" font-size="12" font-weight="700" fill="#888">OpenShift Local (CRC) node - nested virtualization, runs as your user, host unchanged</text>
+<rect x="90" y="110" width="920" height="72" rx="9" fill="#eef4fb" stroke="#2f6db5" stroke-width="2"/>
+<text x="550.0" y="144.0" font-size="13.5" font-weight="700" fill="#111111" text-anchor="middle">OpenShift Virtualization operator (CNV)</text>
+<text x="550.0" y="161.0" font-size="11.5" fill="#555555" text-anchor="middle">HyperConverged -&gt; virt-api, virt-controller, virt-handler</text>
+<rect x="110" y="250" width="380" height="180" rx="9" fill="#ffffff" stroke="#111111" stroke-width="2"/>
+<text x="300.0" y="323.0" font-size="13.5" font-weight="700" fill="#111111" text-anchor="middle">VM: roce-a</text>
+<text x="300.0" y="340.0" font-size="11.5" fill="#555555" text-anchor="middle">bridge binding on the pod network</text>
+<text x="300.0" y="355.0" font-size="11.5" fill="#555555" text-anchor="middle">pod IP 10.217.0.94</text>
+<text x="300.0" y="370.0" font-size="11.5" fill="#555555" text-anchor="middle">rxe0 soft-RoCE over eth0</text>
+<rect x="610" y="250" width="380" height="180" rx="9" fill="#ffffff" stroke="#111111" stroke-width="2"/>
+<text x="800.0" y="323.0" font-size="13.5" font-weight="700" fill="#111111" text-anchor="middle">VM: roce-b</text>
+<text x="800.0" y="340.0" font-size="11.5" fill="#555555" text-anchor="middle">bridge binding on the pod network</text>
+<text x="800.0" y="355.0" font-size="11.5" fill="#555555" text-anchor="middle">pod IP 10.217.0.95</text>
+<text x="800.0" y="370.0" font-size="11.5" fill="#555555" text-anchor="middle">rxe0 soft-RoCE over eth0</text>
+<rect x="110" y="500" width="880" height="60" rx="9" fill="#f4f4f4" stroke="#888888" stroke-width="1.5"/>
+<text x="550.0" y="535.5" font-size="13.5" font-weight="700" fill="#111111" text-anchor="middle">pod network bridge (10.217.0.0/22) - each VM gets its own reachable IP</text>
+<path d="M490,300 L610,300" fill="none" stroke="#b8650a" stroke-width="2" marker-start="url(#am)" marker-end="url(#am)"/>
+<text x="556.0" y="288.0" font-size="11" fill="#ffffff" stroke="#ffffff" stroke-width="3" paint-order="stroke" text-anchor="middle">rping: RDMA write, VM to VM</text>
+<text x="556.0" y="288.0" font-size="11" fill="#b8650a" text-anchor="middle">rping: RDMA write, VM to VM</text>
+<path d="M300,430 L300,500" fill="none" stroke="#555" stroke-width="2" marker-end="url(#a)"/>
+<path d="M800,430 L800,500" fill="none" stroke="#555" stroke-width="2" marker-end="url(#a)"/>
+<text x="40" y="606" font-size="13" fill="#111111" text-anchor="start" font-weight="700">Bridge binding gives each VM a distinct, reachable pod IP; masquerade would hide both behind one NAT address.</text>
+<text x="40" y="628" font-size="11.5" fill="#888" text-anchor="start">Correctness proof of the verbs flow only: rxe runs the verbs in the guest kernel, so no latency is reported.</text>
+</svg>

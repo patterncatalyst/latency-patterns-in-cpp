@@ -9,6 +9,7 @@ Guide in C++".
 | `deck-101.js` | `latency-patterns-101-measuring-latency.pptx` | 22 |
 | `deck-201.js` | `latency-patterns-201-the-patterns-measured.pptx` | 26 |
 | `deck-appendix-a-inter-vm-ipc.js` | `latency-patterns-appendix-a-inter-vm-ipc.pptx` | 10 |
+| `deck-appendix-c-openshift-virt-rdma.js` | `latency-patterns-appendix-c-openshift-virt-rdma.pptx` | 10 |
 
 - **101 - Measuring Latency as a Distribution** (intro, any engineer): the
   average hides the problem, measure the distribution on the physical
@@ -21,6 +22,11 @@ Guide in C++".
   diagram-led, built to run alongside the `examples/12-inter-vm-ipc` demo. The
   three transports, the shared-memory ring, the measured latency ladder, and the
   run-it-yourself steps. Speaker runbook in `demo-walkthrough-appendix-a.md`.
+- **Appendix C - RDMA on OpenShift Virtualization** (companion demo deck):
+  diagram-led, built to run alongside the `examples/14-openshift-virt-rdma` demo.
+  One-sided RDMA recap, the bridge-vs-masquerade decision, the bring-up stack, the
+  soft-RoCE proof, Figure C.1's two paths, and the SR-IOV production path. Speaker
+  runbook in `demo-walkthrough-appendix-c.md`.
 
 ## Rebuild
 
