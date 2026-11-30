@@ -153,23 +153,13 @@ waiting, with three short bursts of activity.
 
 ### Before you start
 
-This demo needs OpenShift Local (CRC) already installed, configured, and set
-up on your machine, with nested virtualization on so the single CRC node can
-itself run virtual machines. CRC is memory-hungry: this lab was run with the
-cluster sized at 12 vCPU and 32 GB, and that is a reasonable floor for
-running two VMs on top of it. Size it before the first start:
-
-```bash
-crc config set cpus 12
-crc config set memory 32768
-crc config set disk-size 80
-crc setup
-```
-
-You need `crc` and `oc` on your PATH. The demo reads the `kubeadmin`
-password from `crc` at run time and never stores or prints it, and it
-downloads `virtctl` from the cluster the first time it needs it. None of
-this changes the host: CRC is itself a virtual machine running as your user.
+This demo runs on a single-node OpenShift Local (CRC) cluster. If you have
+not set that up yet, the [Lab setup]({{ '/lab-setup/' | relative_url }}) page
+has the prerequisites and the one-time steps: CRC installed with nested
+virtualization, sized at roughly 12 vCPU and 32 GB, with `crc`, `oc`, and
+`curl` on your PATH. The demo reads the `kubeadmin` password from `crc` at
+run time and never stores it, downloads `virtctl` from the cluster on first
+use, and changes nothing on the host, since CRC is itself a virtual machine.
 Clone the repository and work from its root:
 
 ```bash

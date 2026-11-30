@@ -224,21 +224,13 @@ thirty minutes, most of it the first build and the two guests booting.
 
 ### Before you start
 
-The lab boots two throwaway Fedora KVM guests directly with
-`qemu-system-x86_64`, as your own unprivileged user. It needs three device
-nodes to be usable without `sudo`, which they are on most desktop Linux
-installs:
-
-```bash
-ls -l /dev/kvm /dev/vhost-vsock
-ls -ld /dev/shm
-```
-
-You want `/dev/kvm` and `/dev/vhost-vsock` readable and writable by your
-user (a group such as `kvm` is enough), and `/dev/shm` a world-writable
-`tmpfs`. The lab changes nothing about any of them, and nothing about the
-host: no kernel module, no boot parameter, no `sudo`. Clone the repository
-and work from its root:
+This demo runs on the two-guest KVM lab. If you have not stood that up yet,
+the [Lab setup]({{ '/lab-setup/' | relative_url }}) page has the full
+prerequisites (KVM, `qemu-system-x86_64`, the `/dev/kvm`,
+`/dev/vhost-vsock`, and `/dev/shm` device nodes, `virtiofsd`, and the
+one-time toolchain bootstrap) and the one-time steps. The lab runs as your
+own user, with no `sudo` and no change to the host. Clone the repository and
+work from its root:
 
 ```bash
 git clone https://github.com/patterncatalyst/latency-patterns-in-cpp.git
