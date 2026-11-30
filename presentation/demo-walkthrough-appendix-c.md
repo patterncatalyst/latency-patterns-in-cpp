@@ -60,11 +60,13 @@ The one command to run live, seconds against the already-booted VMs:
 cat results/kubevirt-roce-proof.txt
 ```
 
-Point at the `ping data: rdma-ping-N:` lines: each is a payload that crossed
-between two separate VMs over RDMA. Then show the proof file's `rxe0 ... state
-ACTIVE` lines for both VMs. Say clearly that there is no latency number and
-why: software RoCE runs the verbs in the guest kernel on a nested hypervisor,
-so a time here would describe the emulation, not RDMA hardware.
+Point at the server's `RDMA WRITE verified: 4096 bytes matched` line: the
+client wrote a known pattern straight into the server's buffer, between two
+separate VMs over RDMA, and the server read it back intact. Then show the proof
+file's `rxe0 ... state ACTIVE` lines for both VMs. Say clearly that there is no
+latency number and why: software RoCE runs the verbs in the guest kernel on a
+nested hypervisor, so a time here would describe the emulation, not RDMA
+hardware.
 
 ## Step 4: The close (slides 7-10, no command)
 
@@ -81,7 +83,7 @@ single-node CRC has none to give up; RoCEv2 is the supported fabric.
 - **A VM never reaches `rxe ready`.** Its cloud-init is still installing
   `rdma-core` or loading the module. Give it another minute; if it persists,
   `./demo.sh down` and `./demo.sh vms` again.
-- **`run` shows no `ping data` lines.** The server did not come up or the two
+- **`run` shows no verified line.** The server did not come up or the two
   VMs cannot address each other. Confirm both have distinct IPs with
   `oc get vmi -n default -o wide`; a shared or missing IP means the binding
   reverted to masquerade.
@@ -93,7 +95,7 @@ single-node CRC has none to give up; RoCEv2 is the supported fabric.
 The cross-host RDMA architecture maps onto OpenShift Virtualization with one
 decision that matters: bridge binding, not masquerade, so each KubeVirt VM
 gets a distinct, reachable pod IP. With that, two VMs on single-node
-OpenShift Local each load a software RoCE device and `rping` moves data
+OpenShift Local each load a software RoCE device and the same C++ one-sided RDMA program as Appendix B moves data
 between them over RDMA, proving the verbs flow works on the platform. It is a
 correctness proof, not a benchmark, because software RoCE runs in the guest
 kernel. The production path passes a real NIC's SR-IOV Virtual Function

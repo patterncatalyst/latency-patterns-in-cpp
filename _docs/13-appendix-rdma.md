@@ -216,17 +216,26 @@ measuring latency at all. The implementation lives at
 
 ## Build, run, observe
 
+Prerequisites: a Linux workstation with KVM enabled (`/dev/kvm` usable by
+your user) and `qemu-system-x86_64`, plus `cloud-localds` and a Fedora
+cloud image for the lab scripts. No RDMA hardware and no host packages are
+needed: each guest installs `rdma-core`, the RDMA development libraries,
+`gcc-c++`, and the `rxe` module itself at first boot. The one-sided write
+program is C++23, compiled inside the guests.
+
 ```bash
 cd examples/13-rdma-remote-memory && ./demo.sh provision && ./demo.sh run
 ```
 
-`provision` boots the two guests and loads `rxe` on each; `run` performs
-the memory registration, the rkey exchange, the write, and the
-byte-for-byte comparison, then prints a single confirmation that the
-bytes the receiver read back matched what the sender wrote. That
-bytes-matched line is the only result worth reading here: no latency
-figure accompanies it, because none would mean anything about the
-hardware path this appendix describes.
+`provision` boots the two guests and loads `rxe` on each; `run` compiles
+the C++ program in each guest, then performs the memory registration, the
+rkey exchange, the write, and the byte-for-byte comparison, printing a
+single confirmation that the bytes the receiver read back matched what the
+sender wrote. That bytes-matched line is the only result worth reading
+here: no latency figure accompanies it, because none would mean anything
+about the hardware path this appendix describes. The pure fill-and-verify
+pattern the two sides agree on has its own host test, run with no VM:
+`ctest --preset default -R RdmaPattern`.
 
 ## Trade-offs and where this goes next
 

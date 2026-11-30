@@ -1,8 +1,14 @@
-# A KubeVirt VM for the soft-RoCE RDMA demo. Placeholders __NAME__ and
-# __PUBKEY__ are filled by demo.sh. Key choice: bridge binding on the pod
-# network (NOT masquerade). Masquerade gives every VM the same 10.0.2.2 behind
-# NAT, so two VMs cannot address each other; bridge binding gives each VM a
-# distinct, directly reachable pod IP, which is what VM-to-VM RDMA needs.
+# A KubeVirt VM for the soft-RoCE RDMA demo. Placeholders __NAME__ and __PUBKEY__
+# are filled by demo.sh. Key choice: bridge binding on the pod network (NOT
+# masquerade). Masquerade gives every VM the same 10.0.2.2 behind NAT, so two VMs
+# cannot address each other; bridge binding gives each VM a distinct, directly
+# reachable pod IP, which is what VM-to-VM RDMA needs.
+#
+# cloud-init comes from a Secret (secretRef), not inline: it carries the
+# base64 of the same C++23 one-sided RDMA_WRITE program Appendix B uses, which is
+# larger than KubeVirt's 2 KiB inline cloudInitNoCloud limit. demo.sh renders
+# manifests/cloud-init.yaml.tmpl and creates the Secret __NAME__-cloudinit. The
+# program is built in-VM at boot, so both appendices run the identical program.
 apiVersion: kubevirt.io/v1
 kind: VirtualMachine
 metadata:
@@ -31,17 +37,13 @@ spec:
           pod: {}
       volumes:
         - name: containerdisk
+          # Maintained current Fedora (matches the cross-host lab's Fedora 44):
+          # the old kubevirt fedora-cloud demo disk is Fedora 32 (EOL), whose
+          # kernel lacks rdma_rxe and whose dnf repos are dead, so neither the
+          # module nor the in-VM C++ build works on it.
           containerDisk:
-            image: quay.io/kubevirt/fedora-cloud-container-disk-demo:latest
+            image: quay.io/containerdisks/fedora:44
         - name: cloudinit
           cloudInitNoCloud:
-            userData: |
-              #cloud-config
-              password: fedora
-              chpasswd: { expire: False }
-              ssh_authorized_keys:
-                - __PUBKEY__
-              runcmd:
-                - [ bash, -c, "dnf -y install rdma-core librdmacm-utils libibverbs-utils >/var/log/rdma-inst.log 2>&1 || true" ]
-                - [ bash, -c, "modprobe rdma_rxe 2>>/var/log/rxe.log; ifc=$(ip -o -4 route show to default | awk '{print $5; exit}'); sudo rdma link add rxe0 type rxe netdev $ifc 2>>/var/log/rxe.log" ]
-                - [ bash, -c, "if rdma link show 2>/dev/null | grep -q ACTIVE; then echo READY > /var/log/roce-ready; else echo INCOMPLETE > /var/log/roce-ready; fi" ]
+            secretRef:
+              name: __NAME__-cloudinit

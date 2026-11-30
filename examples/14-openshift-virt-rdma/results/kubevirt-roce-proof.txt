@@ -1,16 +1,16 @@
-# OpenShift Virtualization (CRC + KubeVirt) soft-RoCE RDMA proof
+# OpenShift Virtualization (CRC + KubeVirt) soft-RoCE C++ RDMA proof
 # Two KubeVirt VMs on CRC, bridge-binding on the pod network, rxe soft-RoCE.
-# This proves the verbs flow (RDMA between VMs) on the platform; it is NOT a
-# latency measurement (rxe is kernel-software, same caveat as the RDMA appendix).
+# The same C++23 one-sided RDMA_WRITE program as Appendix B, built in-VM.
+# Proves the verbs flow (RDMA between VMs); NOT a latency measurement.
 crc_openshift_version=4.22.14
 openshift_virtualization_version=4.22.16
-vm_a_ip=10.217.0.94
-vm_b_ip=10.217.0.95
+vm_a_ip=10.217.0.59
+vm_b_ip=10.217.0.77
 === rdma link state (both VMs) ===
-roce-a: link rxe0/1 state ACTIVE physical_state LINK_UP netdev eth0 
-roce-b: link rxe0/1 state ACTIVE physical_state LINK_UP netdev eth0 
-=== rping client A -> server B (correctness: data transferred over RDMA) ===
-started
-ping data: rdma-ping-0: ABCDEFGHIJKLMNOPQRSTUVWXYZ[\]^_`abcdefghijklmnopqr
-ping data: rdma-ping-1: BCDEFGHIJKLMNOPQRSTUVWXYZ[\]^_`abcdefghijklmnopqrs
-ping data: rdma-ping-2: CDEFGHIJKLMNOPQRSTUVWXYZ[\]^_`abcdefghijklmnopqrst
+roce-a: link rxe0/1 state ACTIVE physical_state LINK_UP netdev enp1s0 
+roce-b: link rxe0/1 state ACTIVE physical_state LINK_UP netdev enp1s0 
+=== C++ RDMA_WRITE result (server on roce-b) ===
+server: listening on 10.217.0.77:7471
+server: established, buffer exposed with rkey 0x364
+server: done signal received, verifying buffer contents
+RDMA WRITE verified: 4096 bytes matched

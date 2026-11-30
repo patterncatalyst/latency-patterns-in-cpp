@@ -18,6 +18,21 @@ measured directly.
 | `vsock` | guest `AF_VSOCK` socket to a host echo, and back | yes, the socket layer |
 | `virtiofs` | guest writes a file through `virtiofsd` to a host tmpfs; the other guest reads it | yes, the whole VFS plus two `virtiofsd` hops |
 
+## Prerequisites
+
+Everything runs as your own user; nothing here changes the host.
+
+- A Linux workstation with KVM enabled (`/dev/kvm` usable by your user) and
+  `qemu-system-x86_64`.
+- `/dev/vhost-vsock` usable by your user (for the vsock lane) and a writable
+  `/dev/shm` tmpfs (the ivshmem region is a `/dev/shm` file, never host
+  HugePages).
+- `virtiofsd` available for the virtio-fs lane, and `cloud-localds` plus a
+  Fedora cloud image for the lab scripts under `scripts/lab/`.
+- The repo's pinned C++ toolchain (run `scripts/bootstrap-toolchain.sh` once) to
+  build the benchmark; the guests need no compiler because the binary ships in
+  statically linked.
+
 ## Run it
 
 The lab runs `qemu-system-x86_64` directly as your user. It needs no libvirt, no

@@ -27,14 +27,18 @@ IP_A="${IP_A:-198.51.100.1}"; IP_B="${IP_B:-198.51.100.2}"
 
 ssh_a() { "$LAB/pair-ssh.sh" a "$@"; }
 ssh_b() { "$LAB/pair-ssh.sh" b "$@"; }
-ship() {  # file -> both guests' home
-  local f="$1"
+ship() {  # file [dest-subdir] -> both guests' home (optionally under a subdir)
+  local f="$1" sub="${2:-}"
   local cache="${LAB_CACHE:-$HOME/${LAB_PREFIX:-lowlat}-lab}" key
   key="$cache/lab_key"
   local opts=(-i "$key" -o IdentitiesOnly=yes -o IdentityAgent=none
               -o StrictHostKeyChecking=no -o UserKnownHostsFile="$cache/known_hosts")
-  scp "${opts[@]}" -P "${PORT_A:-2222}" "$f" "fedora@127.0.0.1:/home/fedora/$(basename "$f")" >/dev/null
-  scp "${opts[@]}" -P "${PORT_B:-2223}" "$f" "fedora@127.0.0.1:/home/fedora/$(basename "$f")" >/dev/null
+  local base dest
+  base="$(basename "$f")"
+  dest="/home/fedora/${sub:+$sub/}$base"
+  if [ -n "$sub" ]; then ssh_a "mkdir -p $sub"; ssh_b "mkdir -p $sub"; fi
+  scp "${opts[@]}" -P "${PORT_A:-2222}" "$f" "fedora@127.0.0.1:$dest" >/dev/null
+  scp "${opts[@]}" -P "${PORT_B:-2223}" "$f" "fedora@127.0.0.1:$dest" >/dev/null
 }
 
 # Bring up a soft-RoCE device on the private-link NIC in one guest. The IP must be
@@ -55,7 +59,7 @@ setup_rxe() {  # a|b  ip
     echo \"\$who: rxe0 on \$iface, ip ${ip}\"; rdma link show 2>/dev/null | head -1"
 }
 
-build() { echo "nothing to build on the host: rdma_write_demo.c compiles in-guest (see run)"; }
+build() { echo "nothing to build on the host: rdma_write_demo.cpp compiles in-guest (see run)"; }
 
 provision() {
   "$LAB/provision-roce.sh"
@@ -74,7 +78,8 @@ run() {
   echo "== set up soft-RoCE on both guests =="
   setup_rxe a "$IP_A"; setup_rxe b "$IP_B"
   echo "== ship + build the demo in each guest =="
-  ship "$SCRIPT_DIR/rdma_write_demo.c"; ship "$SCRIPT_DIR/Makefile"
+  ship "$SCRIPT_DIR/cpp/rdma_write_demo.cpp"; ship "$SCRIPT_DIR/Makefile"
+  ship "$SCRIPT_DIR/cpp/include/ch13/rdma_pattern.hpp" ch13
   ssh_a "make -s >/dev/null && echo A-built"; ssh_b "make -s >/dev/null && echo B-built"
   echo "== run: server on B, one-sided RDMA_WRITE from client on A =="
   # Both sides are wrapped in `timeout` so a failed handshake can never hang the

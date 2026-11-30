@@ -115,7 +115,7 @@ diagram(
   "The runnable stack, from CRC down to two VMs",
   "kubevirt-rdma-stack",
   "Figure: the operator and HyperConverged deploy KubeVirt; two bridge-bound VMs each load rxe and trade RDMA over the pod network.",
-  "This is what the demo stands up, from the top down. CRC is a single OpenShift node running as your user with nested virtualization on, so the node can itself run virtual machines. The OpenShift Virtualization operator, with a HyperConverged resource, deploys KubeVirt's control plane into the cluster, which is what lets it run VirtualMachine objects alongside pods. Two VMs, roce-a and roce-b, come up from a Fedora image whose cloud-init installs the RDMA user-space libraries and loads the software RoCE kernel module over the VM's own pod-network interface. Because both use bridge binding, each has a distinct pod IP in the cluster's pod range, shown here as the two addresses the proof recorded. An rping between those two addresses is the RDMA write, VM to VM, with no change to the host underneath any of it. The bottom line on the figure is the point to hold: bridge binding gives each VM a reachable IP, and this remains a correctness proof, because software RoCE reports no meaningful latency.");
+  "This is what the demo stands up, from the top down. CRC is a single OpenShift node running as your user with nested virtualization on, so the node can itself run virtual machines. The OpenShift Virtualization operator, with a HyperConverged resource, deploys KubeVirt's control plane into the cluster, which is what lets it run VirtualMachine objects alongside pods. Two VMs, roce-a and roce-b, come up from a Fedora image whose cloud-init installs the RDMA user-space libraries and loads the software RoCE kernel module over the VM's own pod-network interface. Because both use bridge binding, each has a distinct pod IP in the cluster's pod range, shown here as the two addresses the proof recorded. The C++ one-sided RDMA write runs between those two addresses, VM to VM, with no change to the host underneath any of it. The bottom line on the figure is the point to hold: bridge binding gives each VM a reachable IP, and this remains a correctness proof, because software RoCE reports no meaningful latency.");
 
 // ===========================================================================
 // Slide 6: The proof
@@ -126,16 +126,16 @@ diagram(
     "# results/kubevirt-roce-proof.txt",
     "crc_openshift_version=4.22.14",
     "openshift_virtualization_version=4.22.16",
-    "vm_a_ip=10.217.0.94   vm_b_ip=10.217.0.95",
+    "vm_a_ip=10.217.0.59   vm_b_ip=10.217.0.77",
     "",
-    "roce-a: link rxe0/1 state ACTIVE physical_state LINK_UP netdev eth0",
-    "roce-b: link rxe0/1 state ACTIVE physical_state LINK_UP netdev eth0",
+    "roce-a: link rxe0/1 state ACTIVE ... netdev enp1s0",
+    "roce-b: link rxe0/1 state ACTIVE ... netdev enp1s0",
     "",
-    "ping data: rdma-ping-0: ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghi",
-    "ping data: rdma-ping-1: BCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghij",
-    "ping data: rdma-ping-2: CDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijk",
-  ], "Correctness: two distinct VM IPs, rxe ACTIVE in each, and data moving VM to VM over RDMA. No latency claimed.", { fontSize: 12 });
-  addNotes(s, "The proof file records three things, and together they are the claim. First, the versions and the two VM IPs: distinct addresses in the cluster's pod range, which is bridge binding doing its job. Second, each VM reports its software RoCE device in the ACTIVE state over eth0, its pod-network interface, which is what lets any verbs call run at all. Third, the rping payloads: each ping-data line is a buffer that made a full round trip over RDMA between two separate virtual machines, not two processes sharing one guest, and the shifting-alphabet pattern is rping's own check that the bytes returned match the bytes sent. What the run does not record is a latency number. Software RoCE answers every verbs call on an ordinary vCPU inside the guest kernel, layered on a nested hypervisor, so any time measured here would be the emulation's overhead, two caveats deep, and presenting it as an RDMA figure would repeat the mistake the cross-host appendix warned against. The run proves the flow works on the platform, and stops there.");
+    "server: established, buffer exposed with rkey 0x364",
+    "server: done signal received, verifying buffer contents",
+    "RDMA WRITE verified: 4096 bytes matched",
+  ], "Correctness: two distinct VM IPs, rxe ACTIVE in each, and the C++ one-sided write verified VM to VM. No latency claimed.", { fontSize: 12 });
+  addNotes(s, "The proof file records three things, and together they are the claim. First, the versions and the two VM IPs: distinct addresses in the cluster's pod range, which is bridge binding doing its job. Second, each VM reports its software RoCE device in the ACTIVE state over its pod-network interface, which is what lets any verbs call run at all. Third, the result: the server confirms RDMA WRITE verified, 4096 bytes matched. The client wrote a known pattern straight into the server's registered buffer between two separate virtual machines, not two processes sharing one guest, and the server read it back intact with its CPU uninvolved in the transfer. What the run does not record is a latency number. Software RoCE answers every verbs call on an ordinary vCPU inside the guest kernel, layered on a nested hypervisor, so any time measured here would be the emulation's overhead, two caveats deep, and presenting it as an RDMA figure would repeat the mistake the cross-host appendix warned against. The run proves the flow works on the platform, and stops there.");
 }
 
 // ===========================================================================
@@ -146,7 +146,7 @@ diagram(
   "Bridge today, a Virtual Function in production",
   "openshift-virt-rdma",
   "Figure C.1: the runnable soft-RoCE path shares the pod network with bridge binding; the production path passes an SR-IOV Virtual Function straight into the guest kernel.",
-  "The runnable path is on the left, and it is the one the demo stands up: both VMs share the pod network through bridge binding, each loads a software RoCE device, and rping runs between their two IPs. The production path is on the right, and it changes the shape of the problem, because the pod network leaves the picture entirely. Instead of a VM's interface attaching to a bridge, a slice of a physical RDMA NIC, a Virtual Function, is handed straight to the guest kernel's own driver, bypassing the pod network and the software emulation both. That path needs a real RDMA NIC and a cluster built to carve and hand out Virtual Functions, which a single CRC node does not have, so it is drawn here as described-not-built. The value of putting them side by side is the migration story: the left path is how you prove the architecture and the manifests on hardware you already have, and the right path is the same architecture once a real NIC and a lossless fabric are under it.");
+  "The runnable path is on the left, and it is the one the demo stands up: both VMs share the pod network through bridge binding, each loads a software RoCE device, and the C++ one-sided write runs between their two IPs. The production path is on the right, and it changes the shape of the problem, because the pod network leaves the picture entirely. Instead of a VM's interface attaching to a bridge, a slice of a physical RDMA NIC, a Virtual Function, is handed straight to the guest kernel's own driver, bypassing the pod network and the software emulation both. That path needs a real RDMA NIC and a cluster built to carve and hand out Virtual Functions, which a single CRC node does not have, so it is drawn here as described-not-built. The value of putting them side by side is the migration story: the left path is how you prove the architecture and the manifests on hardware you already have, and the right path is the same architecture once a real NIC and a lossless fabric are under it.");
 
 // ===========================================================================
 // Slide 8: The production path
@@ -177,15 +177,15 @@ diagram(
     "# 2. create roce-a and roce-b (bridge binding), bring up rxe in each",
     "./demo.sh vms",
     "",
-    "# 3. rping between the two VMs; writes results/",
+    "# 3. C++ RDMA write between the two VMs; writes results/",
     "./demo.sh run",
     "",
-    "# 4. read the proof (versions, rxe ACTIVE, ping data)",
+    "# 4. read the proof (versions, rxe ACTIVE, verified line)",
     "cat results/kubevirt-roce-proof.txt",
     "",
     "./demo.sh down stop   # delete VMs and stop crc, freeing ~32 GB",
   ], "The kubeadmin password is read from crc at run time, never stored. Full walkthrough in Appendix C.", { fontSize: 12 });
-  addNotes(s, "The demo is one script with four subcommands, and the appendix walks each one with the output to expect. Up starts CRC if needed, waits for the operator catalog to reconnect after the cold start, installs OpenShift Virtualization, and brings up KubeVirt through a HyperConverged resource; this is the long step. Vms creates the two bridge-bound VMs, waits for both to run, and waits for each VM's cloud-init to finish loading software RoCE. Run starts an rping server on one VM and a client on the other and writes the exchange into results. Reading the proof file shows the two distinct IPs, the active RoCE device in each VM, and the payloads that crossed between them. A few operational notes matter: CRC is memory-hungry, so size it at roughly twelve vCPU and thirty-two gigabytes before the first start, and run down stop when finished, because a running cluster holds that memory whether or not the demo is using it. The script reads the kubeadmin password from CRC at run time and never stores or prints it, downloads virtctl from the cluster on first use, and changes nothing on the host, since CRC is itself a virtual machine.");
+  addNotes(s, "The demo is one script with four subcommands, and the appendix walks each one with the output to expect. Up starts CRC if needed, waits for the operator catalog to reconnect after the cold start, installs OpenShift Virtualization, and brings up KubeVirt through a HyperConverged resource; this is the long step. Vms creates the two bridge-bound VMs, waits for both to run, and waits for each VM's cloud-init to finish loading software RoCE. Run starts the C++ server on one VM and the client on the other and writes the exchange into results. Reading the proof file shows the two distinct IPs, the active RoCE device in each VM, and the server's verified line. A few operational notes matter: CRC is memory-hungry, so size it at roughly twelve vCPU and thirty-two gigabytes before the first start, and run down stop when finished, because a running cluster holds that memory whether or not the demo is using it. The script reads the kubeadmin password from CRC at run time and never stores or prints it, downloads virtctl from the cluster on first use, and changes nothing on the host, since CRC is itself a virtual machine.");
 }
 
 // ===========================================================================

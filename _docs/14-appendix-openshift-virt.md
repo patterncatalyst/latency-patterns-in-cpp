@@ -28,7 +28,7 @@ By the end of this appendix you can:
 
 ## Diagram
 
-{% include excalidraw.html file="openshift-virt-rdma" alt="A single OpenShift node running two KubeVirt virtual machines side by side. On the left, the runnable path: both VMs attach to the pod network through bridge binding, each with its own distinct pod IP, and each loads a soft rxe device over that interface; an rping arrow runs directly between the two IPs. On the right, the production path, drawn as not built here: a physical RDMA NIC is split by the SR-IOV Network Operator into Virtual Functions, one VF is bound to vfio-pci and passed straight into a VM's guest kernel driver, bypassing the pod network entirely, with Node Feature Discovery and a PerformanceProfile labelled alongside it as prerequisites." caption="Figure C.1: The runnable soft-RoCE path on the left shares the pod network with bridge binding; the production SR-IOV path on the right hands a VM its own Virtual Function straight through to the guest kernel, no pod network in between." %}
+{% include excalidraw.html file="openshift-virt-rdma" alt="A single OpenShift node running two KubeVirt virtual machines side by side. On the left, the runnable path: both VMs attach to the pod network through bridge binding, each with its own distinct pod IP, and each loads a soft rxe device over that interface; a one-sided RDMA write runs directly between the two IPs. On the right, the production path, drawn as not built here: a physical RDMA NIC is split by the SR-IOV Network Operator into Virtual Functions, one VF is bound to vfio-pci and passed straight into a VM's guest kernel driver, bypassing the pod network entirely, with Node Feature Discovery and a PerformanceProfile labelled alongside it as prerequisites." caption="Figure C.1: The runnable soft-RoCE path on the left shares the pod network with bridge binding; the production SR-IOV path on the right hands a VM its own Virtual Function straight through to the guest kernel, no pod network in between." %}
 
 ## Why this matters
 
@@ -107,9 +107,11 @@ That single `rdma link add` command is the entire soft-RoCE setup: it
 tells the kernel's `rxe` module to answer verbs calls, `ibv_reg_mr`,
 `ibv_post_send`, completion polling, over the ordinary Ethernet interface
 already in the VM, the exact same emulation the cross-host RDMA appendix
-used across two throwaway KVM guests. `rping` then runs as a server on
-`roce-b`'s pod IP and a client on `roce-a`, posting an `IBV_WR_RDMA_WRITE`
-work request that lands in the server's pinned buffer and echoes back.
+used across two throwaway KVM guests. The same C++23 one-sided RDMA
+program that appendix runs, `rdma_write_demo`, is delivered into each VM
+and built there at boot, then runs as a server on `roce-b`'s pod IP and a
+client on `roce-a`, posting an `IBV_WR_RDMA_WRITE` work request that lands
+directly in the server's pinned buffer.
 
 This proves one thing: the verbs flow works end to end between two VMs
 on this platform, over this networking binding, with no kernel change
@@ -127,19 +129,20 @@ earlier appendix already warned against.
 ```bash
 cd examples/14-openshift-virt-rdma
 ./demo.sh up    # crc start, install OpenShift Virtualization, deploy HyperConverged
-./demo.sh vms   # create roce-a and roce-b, bring up rxe in each
-./demo.sh run   # rping between the two VMs, write results/
+./demo.sh vms   # create roce-a and roce-b, build the C++ demo in each, bring up rxe
+./demo.sh run   # C++ one-sided RDMA_WRITE between the two VMs, write results/
 ./demo.sh down  # delete the VMs (add 'stop' to also crc stop)
 ```
 
-`run` starts an `rping` server on `roce-b`'s pod IP, then runs an
-`rping` client against it from `roce-a` and writes the exchange to
-`results/kubevirt-roce-run.txt`. The lines worth reading are the
-`ping data: rdma-ping-0: ...` lines the client prints back: each one is
-a payload that made a full round trip over RDMA between two separate
-virtual machines, not two processes sharing one guest. No latency figure
-accompanies them, because none would describe anything but this
-emulation's own overhead.
+`run` starts the `rdma_write_demo` server on `roce-b`'s pod IP, then runs
+the client against it from `roce-a`, and writes the exchange to
+`results/`. The line worth reading is the server's
+`RDMA WRITE verified: 4096 bytes matched`: the client wrote a known
+pattern straight into the server's pinned buffer over RDMA, between two
+separate virtual machines rather than two processes sharing one guest,
+and the server read it back intact with its CPU uninvolved in the
+transfer. No latency figure accompanies it, because none would describe
+anything but this emulation's own overhead.
 
 ## Exercise it yourself
 
@@ -205,15 +208,18 @@ CRC start and an operator install both take minutes.
 
 This creates `roce-a` and `roce-b` from the bridge-bound VM template, waits
 for both to reach `Running`, and waits for each VM's `cloud-init` to finish
-loading `rxe` over its pod-network interface. It ends by listing the VMs:
+building the C++ program and loading `rxe` over its pod-network interface. It
+ends by listing the VMs:
 
 ```
 ok: both VMIs Running
 ok: roce-a rxe ready
+ok: roce-a rdma build ready
 ok: roce-b rxe ready
+ok: roce-b rdma build ready
 NAME     AGE   PHASE     IP            NODENAME   READY
-roce-a   3m    Running   10.217.0.94   crc        True
-roce-b   3m    Running   10.217.0.95   crc        True
+roce-a   7m    Running   10.217.0.59   crc        True
+roce-b   7m    Running   10.217.0.77   crc        True
 ```
 
 What you are looking at: two VMs, each with its own distinct pod IP in the
@@ -227,23 +233,26 @@ the same NAT address and could not reach each other.
 ./demo.sh run
 ```
 
-This starts an `rping` server on `roce-b`'s pod IP, runs an `rping` client
-against it from `roce-a`, and writes the exchange into `results/`:
+The program was compiled in each VM at boot, so this only runs it: it starts
+the `rdma_write_demo` server on `roce-b`'s pod IP, runs the client against it
+from `roce-a`, and writes the exchange into `results/`:
 
 ```
-== rping: server on roce-b (10.217.0.95), client on roce-a ==
-ping data: rdma-ping-0: ABCDEFGHIJKLMNOPQRSTUVWXYZ[\]^_`abcdefghijklmnopqr
-ping data: rdma-ping-1: BCDEFGHIJKLMNOPQRSTUVWXYZ[\]^_`abcdefghijklmnopqrs
-ping data: rdma-ping-2: CDEFGHIJKLMNOPQRSTUVWXYZ[\]^_`abcdefghijklmnopqrst
+== C++ one-sided RDMA_WRITE: server on roce-b (10.217.0.77), client on roce-a ==
+client: connected, remote buffer rkey 0x364
+client: RDMA_WRITE completed locally, sending done signal
+server: established, buffer exposed with rkey 0x364
+server: done signal received, verifying buffer contents
+RDMA WRITE verified: 4096 bytes matched
 ```
 
-What you are looking at: each `ping data` line is a payload that made a full
-round trip over RDMA between two separate virtual machines, not two
-processes in one guest. The shifting-alphabet pattern is `rping`'s own
-check that the bytes it sent are the bytes it got back. No latency figure
-appears, and none should: `rxe` answers every verbs call on an ordinary
-vCPU inside the guest kernel, on top of a nested hypervisor, so any time
-here would describe the emulation, not RDMA hardware.
+What you are looking at: the client wrote a known 4096-byte pattern straight
+into the server's registered buffer, between two separate virtual machines
+rather than two processes in one guest, and the server read it back intact
+with its CPU uninvolved in the transfer. The pod IPs and the rkey differ from
+run to run. No latency figure appears, and none should: `rxe` answers every
+verbs call on an ordinary vCPU inside the guest kernel, on top of a nested
+hypervisor, so any time here would describe the emulation, not RDMA hardware.
 
 ### Step 4: Read the proof
 
@@ -254,17 +263,21 @@ cat results/kubevirt-roce-proof.txt
 ```
 crc_openshift_version=4.22.14
 openshift_virtualization_version=4.22.16
-vm_a_ip=10.217.0.94
-vm_b_ip=10.217.0.95
+vm_a_ip=10.217.0.59
+vm_b_ip=10.217.0.77
 === rdma link state (both VMs) ===
-roce-a: link rxe0/1 state ACTIVE physical_state LINK_UP netdev eth0
-roce-b: link rxe0/1 state ACTIVE physical_state LINK_UP netdev eth0
+roce-a: link rxe0/1 state ACTIVE physical_state LINK_UP netdev enp1s0
+roce-b: link rxe0/1 state ACTIVE physical_state LINK_UP netdev enp1s0
+=== C++ RDMA_WRITE result (server on roce-b) ===
+server: listening on 10.217.0.77:7471
+server: established, buffer exposed with rkey 0x364
+server: done signal received, verifying buffer contents
+RDMA WRITE verified: 4096 bytes matched
 ```
 
 What you are looking at: both VMs report an `rxe` device in the `ACTIVE`
-state over `eth0`, their pod-network interface, which is what let the verbs
-flow in Step 3 run at all. This is a correctness record for the platform,
-not a benchmark.
+state over their pod-network interface, and the server confirms the write
+landed. This is a correctness record for the platform, not a benchmark.
 
 ### Teardown
 
@@ -375,11 +388,11 @@ lab's bridge-networked VMs already live under for an unrelated reason.
   distinct, directly reachable pod IP; masquerade puts every VM behind
   the same NAT address and makes VM-to-VM RDMA impossible before any
   verbs call runs.
-- A soft-RoCE `rxe` device over that bridge-bound interface lets
-  `rping` move data between two KubeVirt VMs on single-node OpenShift
-  Local, proving the verbs flow works on the platform and proving
-  nothing about latency, the same caveat the cross-host RDMA appendix's
-  own software RoCE lab carried.
+- A soft-RoCE `rxe` device over that bridge-bound interface lets the same
+  C++ one-sided RDMA program from the cross-host appendix move data
+  between two KubeVirt VMs on single-node OpenShift Local, proving the
+  verbs flow works on the platform and proving nothing about latency, the
+  same caveat the cross-host RDMA appendix's own software RoCE lab carried.
 - Production RDMA on OpenShift Virtualization needs the SR-IOV Network
   Operator, Node Feature Discovery, and a `PerformanceProfile` from the
   Node Tuning Operator working together, none of it run in this lab.
