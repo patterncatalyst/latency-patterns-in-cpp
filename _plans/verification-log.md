@@ -293,3 +293,24 @@ kernel and its timing is a software artifact, so the demo proves only the verbs
 flow, never a representative RDMA number. `python3 -I scripts/validate.py` passes;
 the lab scripts and demo.sh are shellcheck-clean; no host kernel, sysctl, package,
 or network change and no host sudo were used.*
+
+## 14-appendix-openshift-virt.md (r12)
+
+*Verification status: verified (functional, no performance claim). The runnable
+path was run end to end on single-node OpenShift Local: CRC (OpenShift 4.22.14)
+with nested virtualization, the OpenShift Virtualization operator (CNV 4.22.16)
+installed via Subscription, a HyperConverged resource reaching Available, and two
+KubeVirt VMs (roce-a, roce-b) created with bridge binding on the pod network so
+each gets a distinct reachable pod IP (masquerade shares one NAT address and
+breaks VM-to-VM). Each VM loaded the rxe soft-RoCE driver over its pod-network
+interface; rping then transferred data directly between the two VMs over RDMA
+(results/kubevirt-roce-run.txt and kubevirt-roce-proof.txt hold the rping payload
+echoes). examples/14-openshift-virt-rdma/demo.sh reproduces this (up/vms/run/down),
+reading the kubeadmin password from crc at run time and downloading virtctl from
+the cluster; it is shellcheck-clean, uses no host sudo, and makes no host kernel
+or network change (CRC is a user VM). No latency is reported: rxe runs the verbs
+in the guest kernel, so the demo proves only the verbs flow on the platform. The
+production SR-IOV passthrough path (SR-IOV Network Operator, NFD, PerformanceProfile,
+vfio-pci VF, RoCEv2 PFC/ETS) is described but not run: it needs an RDMA NIC this
+host does not have. Single-node OpenShift Local has no live migration or HA
+regardless. python3 -I scripts/validate.py passes.*

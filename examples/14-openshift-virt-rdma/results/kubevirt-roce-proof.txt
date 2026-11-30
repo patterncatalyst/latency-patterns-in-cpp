@@ -1,0 +1,16 @@
+# OpenShift Virtualization (CRC + KubeVirt) soft-RoCE RDMA proof
+# Two KubeVirt VMs on CRC, bridge-binding on the pod network, rxe soft-RoCE.
+# This proves the verbs flow (RDMA between VMs) on the platform; it is NOT a
+# latency measurement (rxe is kernel-software, same caveat as the RDMA appendix).
+crc_openshift_version=4.22.14
+openshift_virtualization_version=4.22.16
+vm_a_ip=10.217.0.94
+vm_b_ip=10.217.0.95
+=== rdma link state (both VMs) ===
+roce-a: link rxe0/1 state ACTIVE physical_state LINK_UP netdev eth0 
+roce-b: link rxe0/1 state ACTIVE physical_state LINK_UP netdev eth0 
+=== rping client A -> server B (correctness: data transferred over RDMA) ===
+started
+ping data: rdma-ping-0: ABCDEFGHIJKLMNOPQRSTUVWXYZ[\]^_`abcdefghijklmnopqr
+ping data: rdma-ping-1: BCDEFGHIJKLMNOPQRSTUVWXYZ[\]^_`abcdefghijklmnopqrs
+ping data: rdma-ping-2: CDEFGHIJKLMNOPQRSTUVWXYZ[\]^_`abcdefghijklmnopqrst
