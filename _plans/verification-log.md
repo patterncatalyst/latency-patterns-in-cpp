@@ -333,3 +333,25 @@ presentation/demo-walkthrough-appendix-a.md. QA-rendered slides 5/7/8 (figure
 centered, table columns do not wrap, code comments green, logo + page number on
 every content slide). lgtm-professional-voice scan reports 0 ban-tier on the new
 prose; python3 -I scripts/validate.py passes all three checks.*
+
+## 14-appendix-openshift-virt.md guided demo + deck (r14)
+
+*Verification status: verified (documentation + companion deck, no new
+measurement). Added an "Exercise it yourself" guided walkthrough to Appendix C:
+numbered steps whose commands match examples/14-openshift-virt-rdma/demo.sh
+exactly (up, vms, run, cat results/kubevirt-roce-proof.txt, down stop), plus the
+CRC sizing and run-time-only kubeadmin-credential notes. Expected output is copied
+from the r12 recorded proof (crc 4.22.14, CNV 4.22.16, VM IPs 10.217.0.94/95, both
+rxe0 links ACTIVE, the rping ping-data payloads), not re-run; running CRC live is
+~32 GB and multi-minute, and the r12 results are the verified record. Built the
+companion demo deck presentation/deck-appendix-c-openshift-virt-rdma.js (10 slides,
+10 notes, notesCount==slideCount asserted), diagram-led: one-sided RDMA recap
+(rdma-one-sided-write), a new bring-up stack figure
+(assets/diagrams/kubevirt-rdma-stack.svg + .excalidraw), Figure C.1
+(openshift-virt-rdma), plus bridge-vs-masquerade YAML, the proof, and the SR-IOV
+production path as a table. Deck author/company set to "Pattern Catalyst". Added a
+speaker runbook presentation/demo-walkthrough-appendix-c.md. QA-rendered slides
+5/6/8 (diagram centered, proof backslash escapes render, table columns do not
+wrap, logo + page number present). lgtm-professional-voice scan reports 0 ban-tier
+on the new prose; python3 -I scripts/validate.py passes all three checks (the CRC
+pod IPs are inside the 10.217.0.0/22 range validate.py already exempts).*
