@@ -355,3 +355,29 @@ speaker runbook presentation/demo-walkthrough-appendix-c.md. QA-rendered slides
 wrap, logo + page number present). lgtm-professional-voice scan reports 0 ban-tier
 on the new prose; python3 -I scripts/validate.py passes all three checks (the CRC
 pod IPs are inside the 10.217.0.0/22 range validate.py already exempts).*
+
+## C++ RDMA example for Appendices B and C (r16)
+
+*Verification status: verified (functional, no performance claim). Replaced the C
+`rdma_write_demo.c` with an idiomatic C++23 program
+(examples/13-rdma-remote-memory/cpp/rdma_write_demo.cpp: RAII wrappers over
+libibverbs/librdmacm, exceptions, same one-sided IBV_WR_RDMA_WRITE protocol), with
+the pure fill/verify pattern in ch13/rdma_pattern.hpp and a host GoogleTest
+(RdmaPattern, 5/5, clang-tidy clean, no VM). Appendix B: built in-guest with g++
+and run in the two-guest soft-RoCE lab, "RDMA WRITE verified: 4096 bytes matched"
+(results/rdma-write-{client,server}.txt); provision-roce.sh now installs gcc-c++.
+Appendix C: the SAME C++ source is delivered into each KubeVirt VM via a cloud-init
+Secret (cloudInitNoCloud.secretRef; inline exceeds KubeVirt's 2 KiB limit) and
+built in-VM; run end to end on CRC (OpenShift 4.22.14, CNV 4.22.16), two VMs with
+distinct pod IPs (10.217.0.59/77), rxe ACTIVE over enp1s0, server reported "RDMA
+WRITE verified: 4096 bytes matched" (results/kubevirt-roce-{run,proof}.txt). The
+KubeVirt containerDisk was switched to quay.io/containerdisks/fedora:44: the old
+fedora-cloud demo disk is EOL Fedora 32 (no rdma_rxe, dead repos); cloud-init now
+also installs kernel-modules-extra for rxe. Fixed two latent demo.sh up() bugs
+(oc_login ran before crc start; "crc status" exits 0 when Stopped so a stopped
+cluster never started). Prerequisites sections added to the examples/12, 13, 14
+READMEs and the appendix pages. Appendix B/C pages, the Appendix C deck proof
+slide, speaker runbook, and the Examples page updated from rping/C to the C++
+program. lgtm-professional-voice: 0 ban-tier on all touched prose. shellcheck
+clean. python3 -I scripts/validate.py passes (VM pod IPs are in the exempt
+10.217.0.0/22). CRC stopped after the run.*
