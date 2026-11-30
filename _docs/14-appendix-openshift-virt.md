@@ -394,13 +394,16 @@ lab's bridge-networked VMs already live under for an unrelated reason.
 ## For deeper coverage
 
 - OpenShift Virtualization / KubeVirt documentation (kubevirt.io): the
-  `HyperConverged` resource and VM networking bindings this appendix's
-  runnable path deploys; see `bibliography.md`.
+  `HyperConverged` resource and VM networking bindings the runnable path
+  deploys.
 - OpenShift SR-IOV Network Operator documentation: the
-  `SriovNetworkNodePolicy` and `SriovNetwork` objects named in this
-  appendix's production path.
-- Node Feature Discovery documentation: the node labeling this
-  appendix's production path relies on to target RDMA-capable workers.
+  `SriovNetworkNodePolicy` and `SriovNetwork` objects named in the
+  production path.
+- Node Feature Discovery documentation: the node labeling the production
+  path relies on to target RDMA-capable workers.
 - Node Tuning Operator / `PerformanceProfile` documentation: the
   HugePages, CPU isolation, and IOMMU kernel arguments a passthrough
   Virtual Function needs on its worker node.
+
+Full citations, with links, are in the
+[bibliography]({{ '/bibliography/' | relative_url }}).

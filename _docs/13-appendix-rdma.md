@@ -276,10 +276,12 @@ contrast, not measured.
 ## For deeper coverage
 
 - "libibverbs" man pages (`ibv_reg_mr(3)`, `ibv_post_send(3)`, rdma-core
-  project): the verbs calls this appendix's one-sided write and demo
-  both build on; see `bibliography.md`.
+  project): the verbs calls the one-sided write and the demo both build
+  on.
 - InfiniBand Trade Association, RoCEv2 specification: the Ethernet
-  encapsulation of RDMA verbs this appendix names as the common
-  transport choice.
+  encapsulation of RDMA verbs named as the common transport choice.
 - RFC 7609, SMC-R: the socket-transparent RDMA protocol named as the
-  highest software tier in this appendix's survey.
+  highest software tier in the survey.
+
+Full citations, with links, are in the
+[bibliography]({{ '/bibliography/' | relative_url }}).

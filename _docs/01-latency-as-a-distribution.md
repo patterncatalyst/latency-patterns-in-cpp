@@ -102,9 +102,9 @@ by a slow stage, no amount of percentile math recovers them. This is the
 problem Gil Tene named coordinated omission: a generator that waits for one
 operation to finish before starting the next "coordinates" with whatever
 made that operation slow, so the delay never gets attributed to the
-arrivals queued up behind it. CLAUDE.md's domain note has said since the
-scaffold: the belt never waits for a slow consumer. That line was an
-abstract warning before this chapter ran code. Now it is a measured fact
+arrivals queued up behind it. The rule for this domain has held from the
+start: the belt never waits for a slow consumer. That was an abstract
+warning before this chapter ran code. Now it is a measured fact
 about a parcel sortation line: each `Parcel`'s `scheduled_arrival` is fixed
 the moment it is created from the configured arrival rate (see
 `line_simulator/parcel.hpp`), and nothing in the simulator ever pushes that
@@ -256,8 +256,7 @@ the same 500 microsecond figure the stall schedule is sized against.
 
 **The fragile bits.** The stall uses `std::this_thread::sleep_for`, an
 application-level delay inside this process, never a host scheduling
-change (see CLAUDE.md, "Never change the development host"): it costs real
-wall-clock time on whatever core happens to run it, which is exactly what a
+change: it costs real wall-clock time on whatever core happens to run it, which is exactly what a
 real GC pause or lock contention would cost too, but it also means this
 chapter's exact numbers carry some run-to-run jitter from the host's own
 scheduler. The 250-parcel stall period and the 2000-parcel-per-second
