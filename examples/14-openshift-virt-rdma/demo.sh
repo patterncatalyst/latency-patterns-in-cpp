@@ -97,10 +97,15 @@ vms() {
   [ -f "$src" ] && [ -f "$hdr" ] || { echo "demo.sh: C++ RDMA source not found under examples/13" >&2; exit 1; }
   src_b64="$(base64 -w0 "$src")"; hdr_b64="$(base64 -w0 "$hdr")"
   echo "== create two KubeVirt VMs (bridge binding on the pod network) =="
+  local tmp; tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' RETURN
   for vm in roce-a roce-b; do
-    sed -e "s|__NAME__|$vm|g" -e "s|__PUBKEY__|$pub|g" \
-        -e "s|__SRC_B64__|$src_b64|g" -e "s|__HDR_B64__|$hdr_b64|g" \
-        "$MANIFESTS/vm.yaml.tmpl" | oc apply -f -
+    # cloud-init rides in a Secret (secretRef): the base64 C++ source is
+    # larger than KubeVirt's 2 KiB inline cloudInitNoCloud limit.
+    sed -e "s|__PUBKEY__|$pub|g" -e "s|__SRC_B64__|$src_b64|g" -e "s|__HDR_B64__|$hdr_b64|g" \
+        "$MANIFESTS/cloud-init.yaml.tmpl" > "$tmp/$vm-userdata"
+    oc create secret generic "$vm-cloudinit" -n default \
+        --from-file=userdata="$tmp/$vm-userdata" --dry-run=client -o yaml | oc apply -f -
+    sed -e "s|__NAME__|$vm|g" "$MANIFESTS/vm.yaml.tmpl" | oc apply -f -
   done
   wait_for 300 "both VMIs Running" bash -c \
     '[ "$(oc get vmi roce-a roce-b -n default -o jsonpath="{.items[*].status.phase}" 2>/dev/null)" = "Running Running" ]'
@@ -148,6 +153,7 @@ run() {
 down() {
   oc_login
   oc delete vm roce-a roce-b -n default --ignore-not-found 2>/dev/null || true
+  oc delete secret roce-a-cloudinit roce-b-cloudinit -n default --ignore-not-found 2>/dev/null || true
   if [ "${2:-}" = stop ] || [ "${1:-}" = stop ]; then echo "stopping crc"; crc stop; fi
 }
 
