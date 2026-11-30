@@ -272,3 +272,24 @@ table is copied from those files. `python3 -I scripts/validate.py` passes
 (host-ids, distribution, harness-cap); the lab scripts and demo.sh are
 shellcheck-clean; no host kernel, sysctl, boot, package, or service was
 changed and no host sudo was used.*
+
+## 13-appendix-rdma.md (r11)
+
+*Verification status: verified (functional, no performance claim). This appendix
+reports no measured latency or throughput: the host has no RDMA NIC and no second
+physical host, and SR-IOV/PFC/ETS are host and fabric changes the project forbids,
+so the hardware figures are described as what the RDMA path delivers in principle,
+never measured here. The soft-RoCE demo was run end to end:
+`scripts/lab/provision-roce.sh` booted two unprivileged direct-qemu Fedora guests
+joined by a private qemu socket NIC; cloud-init installed rdma-core and the rxe
+module (kernel-modules-extra pinned to the running kernel); `demo.sh run` brought
+up `rxe0` on each guest over a persistent nmcli static IP (a manual `ip addr add`
+is wiped by NetworkManager, leaving rxe with no IPv4 GID so rdma_cm cannot bind;
+the nmcli connection is the fix), built `rdma_write_demo.c` in-guest, and ran a
+one-sided `IBV_WR_RDMA_WRITE` from guest A directly into guest B's registered
+buffer. The server reported `RDMA WRITE verified: 4096 bytes matched` with its CPU
+uninvolved in the transfer. No latency was timed: rxe runs the verbs in the guest
+kernel and its timing is a software artifact, so the demo proves only the verbs
+flow, never a representative RDMA number. `python3 -I scripts/validate.py` passes;
+the lab scripts and demo.sh are shellcheck-clean; no host kernel, sysctl, package,
+or network change and no host sudo were used.*
