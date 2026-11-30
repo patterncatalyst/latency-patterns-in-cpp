@@ -141,6 +141,141 @@ virtual machines, not two processes sharing one guest. No latency figure
 accompanies them, because none would describe anything but this
 emulation's own overhead.
 
+## Exercise it yourself
+
+The section above gives the four commands. This one walks through each,
+with the output to expect and a note on what it tells you. Most of the
+clock time is the cluster and the two VMs coming up, so the run is mostly
+waiting, with three short bursts of activity.
+
+### Before you start
+
+This demo needs OpenShift Local (CRC) already installed, configured, and set
+up on your machine, with nested virtualization on so the single CRC node can
+itself run virtual machines. CRC is memory-hungry: this lab was run with the
+cluster sized at 12 vCPU and 32 GB, and that is a reasonable floor for
+running two VMs on top of it. Size it before the first start:
+
+```bash
+crc config set cpus 12
+crc config set memory 32768
+crc config set disk-size 80
+crc setup
+```
+
+You need `crc` and `oc` on your PATH. The demo reads the `kubeadmin`
+password from `crc` at run time and never stores or prints it, and it
+downloads `virtctl` from the cluster the first time it needs it. None of
+this changes the host: CRC is itself a virtual machine running as your user.
+Clone the repository and work from its root:
+
+```bash
+git clone https://github.com/patterncatalyst/latency-patterns-in-cpp.git
+cd latency-patterns-in-cpp/examples/14-openshift-virt-rdma
+```
+
+### Step 1: Bring up the cluster and the operator
+
+```bash
+./demo.sh up
+```
+
+This starts CRC if it is not already running, waits for the
+`redhat-operators` catalog to reconnect after the cold start, installs the
+OpenShift Virtualization operator, and applies the `HyperConverged`
+resource that deploys KubeVirt. Each wait prints as it clears, and the step
+ends with:
+
+```
+ok: redhat-operators catalog READY
+ok: operator CSV Succeeded
+ok: HyperConverged Available
+OpenShift Virtualization is ready.
+```
+
+What you are looking at: the platform is now able to run `VirtualMachine`
+objects the same way it runs pods. This is the longest step, because a cold
+CRC start and an operator install both take minutes.
+
+### Step 2: Create the two VMs and bring up soft-RoCE
+
+```bash
+./demo.sh vms
+```
+
+This creates `roce-a` and `roce-b` from the bridge-bound VM template, waits
+for both to reach `Running`, and waits for each VM's `cloud-init` to finish
+loading `rxe` over its pod-network interface. It ends by listing the VMs:
+
+```
+ok: both VMIs Running
+ok: roce-a rxe ready
+ok: roce-b rxe ready
+NAME     AGE   PHASE     IP            NODENAME   READY
+roce-a   3m    Running   10.217.0.94   crc        True
+roce-b   3m    Running   10.217.0.95   crc        True
+```
+
+What you are looking at: two VMs, each with its own distinct pod IP in the
+CRC pod network's `10.217.0.0/22` range. That distinct address per VM is the
+whole point of bridge binding; under masquerade both VMs would sit behind
+the same NAT address and could not reach each other.
+
+### Step 3: RDMA between the two VMs
+
+```bash
+./demo.sh run
+```
+
+This starts an `rping` server on `roce-b`'s pod IP, runs an `rping` client
+against it from `roce-a`, and writes the exchange into `results/`:
+
+```
+== rping: server on roce-b (10.217.0.95), client on roce-a ==
+ping data: rdma-ping-0: ABCDEFGHIJKLMNOPQRSTUVWXYZ[\]^_`abcdefghijklmnopqr
+ping data: rdma-ping-1: BCDEFGHIJKLMNOPQRSTUVWXYZ[\]^_`abcdefghijklmnopqrs
+ping data: rdma-ping-2: CDEFGHIJKLMNOPQRSTUVWXYZ[\]^_`abcdefghijklmnopqrst
+```
+
+What you are looking at: each `ping data` line is a payload that made a full
+round trip over RDMA between two separate virtual machines, not two
+processes in one guest. The shifting-alphabet pattern is `rping`'s own
+check that the bytes it sent are the bytes it got back. No latency figure
+appears, and none should: `rxe` answers every verbs call on an ordinary
+vCPU inside the guest kernel, on top of a nested hypervisor, so any time
+here would describe the emulation, not RDMA hardware.
+
+### Step 4: Read the proof
+
+```bash
+cat results/kubevirt-roce-proof.txt
+```
+
+```
+crc_openshift_version=4.22.14
+openshift_virtualization_version=4.22.16
+vm_a_ip=10.217.0.94
+vm_b_ip=10.217.0.95
+=== rdma link state (both VMs) ===
+roce-a: link rxe0/1 state ACTIVE physical_state LINK_UP netdev eth0
+roce-b: link rxe0/1 state ACTIVE physical_state LINK_UP netdev eth0
+```
+
+What you are looking at: both VMs report an `rxe` device in the `ACTIVE`
+state over `eth0`, their pod-network interface, which is what let the verbs
+flow in Step 3 run at all. This is a correctness record for the platform,
+not a benchmark.
+
+### Teardown
+
+```bash
+./demo.sh down stop
+```
+
+`down` deletes the two VMs; adding `stop` also stops the CRC cluster, which
+frees the memory it was holding (around 32 GB). Stop it when you are done:
+a running CRC instance holds that RAM whether or not the demo is using it.
+
 ## The production path: SR-IOV Virtual Functions, not run here
 
 A real RDMA NIC changes the shape of the problem entirely, because the
