@@ -100,6 +100,21 @@ def _is_identifying_ipv4(candidate: str) -> bool:
     return True
 
 
+# qemu/KVM assigns guest NICs a MAC from the 52:54:00 OUI by default, and the
+# RDMA lab sets explicit 52:54:00:* MACs so the two guests' private-link NICs do
+# not collide (a shared default MAC breaks soft-RoCE). That OUI is a fixed
+# virtualization constant, identical on every machine, so a lab script naming one
+# leaks nothing about this host's real NIC.
+_QEMU_MAC_PREFIX = "52:54:00"
+
+
+def _is_identifying_mac(candidate: str) -> bool:
+    """Gate-only exemption mirroring _is_identifying_ipv4: a qemu/KVM OUI MAC
+    names no real host. scrub-host-ids.py's --filter path still scrubs every MAC
+    from captured logs; this narrower check applies only to the authored-file gate."""
+    return not candidate.lower().startswith(_QEMU_MAC_PREFIX)
+
+
 def check_host_ids() -> tuple[bool, list[str]]:
     scrub = _load_scrub_module()
     table = scrub.build_table()
@@ -119,6 +134,15 @@ def check_host_ids() -> tuple[bool, list[str]]:
                     m.group(0)
                     for m in re.finditer(pattern, text)
                     if _is_identifying_ipv4(m.group(0))
+                ]
+                if hits:
+                    problems.append(f"{rel}: contains {description} ({hits[0]})")
+                continue
+            if description == "MAC address":
+                hits = [
+                    m.group(0)
+                    for m in re.finditer(pattern, text)
+                    if _is_identifying_mac(m.group(0))
                 ]
                 if hits:
                     problems.append(f"{rel}: contains {description} ({hits[0]})")

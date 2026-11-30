@@ -35,6 +35,10 @@ SSH_PUBKEY="${SSH_PUBKEY:-$LAB_KEY.pub}"
 
 PORT_A="${PORT_A:-2222}"; PORT_B="${PORT_B:-2223}"
 LINK_PORT="${LINK_PORT:-12345}"   # host-loopback TCP port carrying the guest<->guest L2 link
+# Explicit, distinct MACs on each guest's private-link NIC. Without them qemu gives
+# every NIC the same default 52:54:00:12:34:57, so both guests' link NICs collide
+# on the shared L2 segment and soft-RoCE fails (identical GIDs, no CM). The
+# 52:54:00 OUI is qemu's own constant, not this host's NIC (validate.py exempts it).
 MAC_A="${MAC_A:-52:54:00:00:77:01}"; MAC_B="${MAC_B:-52:54:00:00:77:02}"
 
 RED=$'\033[0;31m'; GRN=$'\033[0;32m'; CYN=$'\033[0;36m'; YLW=$'\033[1;33m'; RST=$'\033[0m'

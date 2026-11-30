@@ -20,8 +20,10 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 LAB="$REPO_ROOT/scripts/lab"
 RESULTS="$SCRIPT_DIR/results"
 
-IP_A="${IP_A:-192.168.77.1}"; IP_B="${IP_B:-192.168.77.2}"
-LINK_MAC_PREFIX="${LINK_MAC_PREFIX:-52:54:00:00:77}"   # the private-link NIC's MAC prefix
+# Link addresses: RFC 5737 documentation range (TEST-NET-2). The guest-to-guest
+# link is isolated, so any unused subnet works; using a documentation range keeps
+# the scripts free of anything that looks like a real host's addressing.
+IP_A="${IP_A:-198.51.100.1}"; IP_B="${IP_B:-198.51.100.2}"
 
 ssh_a() { "$LAB/pair-ssh.sh" a "$@"; }
 ssh_b() { "$LAB/pair-ssh.sh" b "$@"; }
@@ -41,7 +43,8 @@ ship() {  # file -> both guests' home
 setup_rxe() {  # a|b  ip
   local who="$1" ip="$2"
   "$LAB/pair-ssh.sh" "$who" "
-    iface=\$(ip -o link | awk -F': ' '/${LINK_MAC_PREFIX}/{print \$2; exit}');
+    slirp=\$(ip -o -4 addr show scope global | awk '\$4 ~ /^10\\.0\\.2\\./{print \$2; exit}');
+    iface=\$(ip -o link show | awk -F': ' '\$2 ~ /^(en|eth)/{print \$2}' | grep -vx \"\$slirp\" | head -1);
     [ -z \"\$iface\" ] && { echo 'no private-link NIC found'; exit 1; };
     sudo nmcli con delete roce >/dev/null 2>&1 || true;
     sudo nmcli con add type ethernet ifname \$iface con-name roce ipv4.method manual ipv4.addresses ${ip}/24 ipv6.method disabled >/dev/null;
@@ -74,9 +77,12 @@ run() {
   ship "$SCRIPT_DIR/rdma_write_demo.c"; ship "$SCRIPT_DIR/Makefile"
   ssh_a "make -s >/dev/null && echo A-built"; ssh_b "make -s >/dev/null && echo B-built"
   echo "== run: server on B, one-sided RDMA_WRITE from client on A =="
-  ssh_b "sudo pkill rdma_write_demo 2>/dev/null; sleep 1; sudo ./rdma_write_demo server ${IP_B} >/tmp/rdma-server.log 2>&1" & local sb=$!
+  # Both sides are wrapped in `timeout` so a failed handshake can never hang the
+  # demo: the server blocks on accept() until a client connects, so without a
+  # bound it would wait forever if the client side fails.
+  ssh_b "sudo pkill rdma_write_demo 2>/dev/null; sleep 1; sudo timeout 60 ./rdma_write_demo server ${IP_B} >/tmp/rdma-server.log 2>&1" & local sb=$!
   sleep 3
-  ssh_a "sudo ./rdma_write_demo client ${IP_B}" | tee "$RESULTS/rdma-write-client.txt"
+  ssh_a "sudo timeout 30 ./rdma_write_demo client ${IP_B}" | tee "$RESULTS/rdma-write-client.txt"
   wait "$sb" 2>/dev/null || true
   ssh_b "cat /tmp/rdma-server.log" | tee "$RESULTS/rdma-write-server.txt"
   echo "look for the bytes-matched confirmation above (correctness, not latency)"
