@@ -364,8 +364,9 @@ than answering late.
 ### Step 5: Run the ring test without a VM
 
 The lock-free ring at the heart of the ivshmem lane has its own in-process
-test that needs no guest at all. It drives a producer and a consumer thread
-over one ring and asserts every record arrives once, in order:
+tests that need no guest at all. They cover the ring's edge cases, and the
+last one drives a producer and a consumer thread over one ring and asserts
+every record arrives once, in order:
 
 ```bash
 cd ../..            # back to the repo root
@@ -373,15 +374,18 @@ ctest --preset default -R ShmRing
 ```
 
 ```
-    Start 1: ShmRing.spsc_round_trip_preserves_every_record
-1/1 Test #1: ShmRing.spsc_round_trip_preserves_every_record ...   Passed
-100% tests passed, 0 tests failed out of 1
+    Start 1: ShmRing.TryPopOnEmptyRingReturnsFalse
+1/5 Test #1: ShmRing.TryPopOnEmptyRingReturnsFalse ...............   Passed
+...
+5/5 Test #5: ShmRing.ConcurrentProducerConsumerLosesOrDuplicatesNothing   Passed
+100% tests passed, 0 tests failed out of 5
 ```
 
 What you are looking at: the correctness of the ring, separated from the
-latency of the transport. The VM lanes measure how fast the handoff is; this
-test proves the handoff never loses or reorders a record, and it stays clean
-under the ASan, UBSan, and TSan lanes.
+latency of the transport. The VM lanes measure how fast the handoff is;
+`ConcurrentProducerConsumerLosesOrDuplicatesNothing` proves the handoff never
+loses or reorders a record under a concurrent producer and consumer, and the
+whole suite stays clean under the ASan, UBSan, and TSan lanes.
 
 ### Teardown
 
