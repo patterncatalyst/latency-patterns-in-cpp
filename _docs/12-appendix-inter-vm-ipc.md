@@ -222,6 +222,182 @@ should read zero on every run this lab produces. A nonzero count there
 means a lane answered out of order or dropped a record, not merely that
 it answered late, and is worth more attention than any one quantile.
 
+## Exercise it yourself
+
+The section above reports the ladder. This one walks you through producing
+it on your own machine, one step at a time, with the output to expect at
+each step and a note on what you are reading. The whole run takes about
+thirty minutes, most of it the first build and the two guests booting.
+
+### Before you start
+
+The lab boots two throwaway Fedora KVM guests directly with
+`qemu-system-x86_64`, as your own unprivileged user. It needs three device
+nodes to be usable without `sudo`, which they are on most desktop Linux
+installs:
+
+```bash
+ls -l /dev/kvm /dev/vhost-vsock
+ls -ld /dev/shm
+```
+
+You want `/dev/kvm` and `/dev/vhost-vsock` readable and writable by your
+user (a group such as `kvm` is enough), and `/dev/shm` a world-writable
+`tmpfs`. The lab changes nothing about any of them, and nothing about the
+host: no kernel module, no boot parameter, no `sudo`. Clone the repository
+and work from its root:
+
+```bash
+git clone https://github.com/patterncatalyst/latency-patterns-in-cpp.git
+cd latency-patterns-in-cpp
+```
+
+### Step 1: Build the benchmark
+
+The guests run Fedora with an older glibc than a current host, so the
+benchmark is built with a static libc++ stack (the C library and the loader
+stay dynamic), the same recipe "Taming the host" uses for its own guest
+binary. One command builds it:
+
+```bash
+cd examples/12-inter-vm-ipc
+./demo.sh build
+```
+
+It prints the path it wrote and then the binary's dynamic dependencies:
+
+```
+built: <repo>/build-release-static/examples/12-inter-vm-ipc/cpp/ipc_bench
+--- ldd (expect only libc/libm + loader) ---
+        linux-vdso.so.1
+        libm.so.6 => /lib64/libm.so.6
+        libc.so.6 => /lib64/libc.so.6
+        /lib64/ld-linux-x86-64.so.2
+```
+
+What you are looking at: the C++ standard library is linked in statically,
+so it is absent from that list. Only the C library, the math library, and
+the loader remain dynamic, and every one of those is present on the Fedora
+guest. That is what lets a binary built on the host run unchanged inside an
+older-glibc guest.
+
+### Step 2: Provision the two-guest pair
+
+```bash
+./demo.sh provision
+```
+
+This boots guests A and B from one qemu invocation pattern, with the shared
+ivshmem device, a vsock device each, and a `virtiofsd` each already
+attached, then waits until both answer over SSH. It finishes once both
+guests are reachable. The two guests are disposable: `./demo.sh down` at the
+end removes them and their backing files.
+
+### Step 3: Run the three lanes
+
+```bash
+./demo.sh run
+```
+
+`run` ships the benchmark to both guests and drives each transport in turn,
+printing a banner per lane and then the head of each lane's distribution:
+
+```
+== ivshmem lane ==
+== vsock lane (host echo) ==
+== virtio-fs lane ==
+results written to results/{ivshmem,vsock,virtiofs}.txt
+transport=ivshmem
+ivshmem_rtt_p50_us=0.569
+ivshmem_rtt_p99_us=0.672
+ivshmem_rtt_p999_us=37.991
+transport=vsock
+vsock_rtt_p50_us=163.129
+vsock_rtt_p99_us=5556.484
+vsock_rtt_p999_us=9318.210
+transport=virtiofs
+virtiofs_rtt_p50_us=3379.659
+virtiofs_rtt_p99_us=21924.329
+virtiofs_rtt_p999_us=39411.337
+```
+
+What you are looking at: the ladder from the "Measure" section, straight off
+your own guests. The exact microseconds will differ from the ones above and
+from one run to the next, because two 2-vCPU guests share the host
+scheduler. What holds steady is the order of the three rungs and the size of
+the gaps between them, three orders of magnitude from the fastest to the
+slowest for the same 64-byte record.
+
+### Step 4: Read a full distribution
+
+The one-line output above is the head of each file. Open a file to see the
+whole distribution, including the histogram:
+
+```bash
+cat results/ivshmem.txt
+```
+
+```
+profile_label=ipc-ivshmem
+cpu_class=2-vCPU KVM guest
+...
+protocol_errors=0
+ivshmem_rtt_p50_us=0.569
+ivshmem_rtt_p99_us=0.672
+ivshmem_rtt_p999_us=37.991
+# ivshmem rtt histogram (bucket range in microseconds, count, bar)
+     0.431 us -    137.468 us | ######################################## 19989
+   137.468 us -    274.505 us |  1
+   ...
+```
+
+What you are looking at is a full distribution, reported across every
+quantile with no mean anywhere in the file. Nearly every one of the
+twenty thousand round trips lands in the first bucket, under a microsecond;
+a handful scatter out into the tail, which is why p99.9 sits at 37.99
+microseconds while p50 stays at 0.569. That long-tail shape is the
+guest-scheduling stall the "Measure" section named. Check `protocol_errors=0`
+in each of the three files before you trust any quantile: a nonzero count
+means a lane answered out of order or dropped a record, which matters more
+than answering late.
+
+### Step 5: Run the ring test without a VM
+
+The lock-free ring at the heart of the ivshmem lane has its own in-process
+tests that need no guest at all. They cover the ring's edge cases, and the
+last one drives a producer and a consumer thread over one ring and asserts
+every record arrives once, in order:
+
+```bash
+cd ../..            # back to the repo root
+ctest --preset default -R ShmRing
+```
+
+```
+    Start 1: ShmRing.TryPopOnEmptyRingReturnsFalse
+1/5 Test #1: ShmRing.TryPopOnEmptyRingReturnsFalse ...............   Passed
+...
+5/5 Test #5: ShmRing.ConcurrentProducerConsumerLosesOrDuplicatesNothing   Passed
+100% tests passed, 0 tests failed out of 5
+```
+
+What you are looking at: the correctness of the ring, separated from the
+latency of the transport. The VM lanes measure how fast the handoff is;
+`ConcurrentProducerConsumerLosesOrDuplicatesNothing` proves the handoff never
+loses or reorders a record under a concurrent producer and consumer, and the
+whole suite stays clean under the ASan, UBSan, and TSan lanes.
+
+### Teardown
+
+```bash
+cd examples/12-inter-vm-ipc
+./demo.sh down
+```
+
+This stops both guests and removes their disk images, the ivshmem backing
+file, and the shared directories. The host is left exactly as it was before
+Step 2.
+
 ## What you learned
 
 - Two guests on one host can hand a record to each other through a
