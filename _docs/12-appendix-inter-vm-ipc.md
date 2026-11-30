@@ -12,16 +12,15 @@ By the end of this appendix you can:
 
 - Name the three ways two guests on one host can hand a record to each
   other: a shared PCI memory region, a socket, and a shared filesystem.
-- Explain why an unprivileged lab backs ivshmem with a `/dev/shm` file
-  instead of host HugePages, and what that choice still delivers.
-- Read a round trip measured on the client's own `steady_clock` and say
-  why the one-way figure beside it is reported as half the round trip
-  and labelled as derived, never as something measured directly.
+- Back ivshmem with a `/dev/shm` file rather than host HugePages, and
+  still get a data path with no kernel call and no host process in it.
+- Read a round trip timed on the client's own `steady_clock`, and say why
+  the one-way figure beside it is half the round trip, labelled as derived
+  rather than measured.
 - Say why a latency-sensitive core polls a shared ring instead of taking
-  an interrupt, even when the interrupt would mean less CPU spent
-  waiting.
-- Place ivshmem, vsock, and virtio-fs on one latency ladder and match
-  each to the job it actually fits.
+  an interrupt, even though the interrupt would spend less CPU.
+- Put ivshmem, vsock, and virtio-fs on one latency ladder and match each
+  to the job it fits.
 
 ## Diagram
 
@@ -39,18 +38,16 @@ touch. The decide step still has a deadline. Crossing a VM boundary to
 reach it is not free, and the three ways to cross it do not cost the
 same.
 
-This appendix measures that crossing directly: one small parcel-handoff
-record, sent from a client guest and echoed back, over a shared memory
-region, over a socket, and over a shared file, each timed the same way.
-The ladder between them is the finding. CLAUDE.md's "Never change the
-development host" rule still applies here exactly as it does throughout
-this guide: nothing in this lab touches the host's kernel, boot
-parameters, or `sudo`. Two throwaway Fedora KVM guests are booted
-directly with `qemu-system-x86_64` as an unprivileged user, no libvirt,
-no sudo on the host, no host change. The source material this appendix
-draws its topic from assumes a RHEL real-time guest; this lab runs plain
-Fedora with no subscription, so there is no `kernel-rt` dependency
-anywhere in it.
+So measure the crossing directly. Send one small parcel-handoff record
+from a client guest and echo it back, over a shared memory region, over a
+socket, and over a shared file, each timed the same way. The ladder
+between them is the finding. The whole lab runs without touching the host:
+two throwaway Fedora KVM guests boot directly under `qemu-system-x86_64`
+as an unprivileged user, with no libvirt, no `sudo`, and no change to the
+host's kernel or boot parameters, the same constraint every chapter in
+this guide holds to. The usual treatment of this topic assumes a RHEL
+real-time guest; this lab runs plain Fedora with no subscription, so
+nothing here depends on `kernel-rt`.
 
 ## The setup
 
@@ -59,11 +56,11 @@ Two guests, named A and B, boot from the same qemu invocation pattern
 added to let them talk to each other and to the host:
 
 - **One ivshmem-plain PCI device**, `-device ivshmem-plain`, backed by a
-  file in `/dev/shm`. The host rule rules out host HugePages for this
-  lab; `/dev/shm` is a `tmpfs`, world-writable here, and ivshmem-plain
-  asks nothing more privileged of it than a regular file an unprivileged
-  qemu process can open and map. Both guests attach the same backing
-  file, so the same bytes of PCI BAR space are visible to both.
+  file in `/dev/shm`. This lab uses no host HugePages. `/dev/shm` is a
+  `tmpfs`, world-writable here, and ivshmem-plain asks nothing more of it
+  than a regular file an unprivileged qemu process can open and map. Both
+  guests attach the same backing file, so the same bytes of PCI BAR space
+  are visible to both.
 - **One vsock device per guest**, exposing `AF_VSOCK` so a guest can open
   a socket toward the host without any virtual network interface,
   bridge, or IP address in between.
@@ -105,13 +102,12 @@ add MSI-X interrupts through an `ivshmem-server` process, so a write on
 one side raises a doorbell that wakes the other side instead of leaving
 it to poll. That trade runs backward for a latency-sensitive core: an
 interrupt still has to be delivered, routed to a core, and scheduled in,
-and all three steps add exactly the jitter "Taming the host" measured a
-hot path losing to timer ticks, context switches, and IRQs. A core that
-is already spinning to stay quiet does not want to be interrupted to be
-told something is ready; it wants to see the ready flag the instant it
-appears. Polling costs CPU time the doorbell would have saved; this
-appendix chooses to spend that CPU time and does not measure the
-doorbell variant.
+and all three steps add the jitter that cost a hot path in "Taming the
+host": timer ticks, context switches, and IRQs. A core that is already
+spinning to stay quiet does not want to be interrupted to be told
+something is ready; it wants to see the ready flag the instant it
+appears. Polling costs CPU time the doorbell would have saved. The lab
+spends that CPU and leaves the doorbell variant unmeasured.
 
 **virtio-vsock.** The client opens an `AF_VSOCK` socket to `VMADDR_CID_ANY`
 on the host side, which answers as an echo. Guest-to-guest `AF_VSOCK` is
@@ -170,16 +166,14 @@ round trips stacked in sequence, not one shared write.
 
 Reach for ivshmem when both ends of the handoff are under your control
 and the deadline is tight enough that a hundred-plus-microsecond socket
-round trip would already blow it. The cost is real: a lock-free ring
-across a shared PCI region is more to build and to get right than
-opening a socket, and polling spends a core's own cycles rather than
-sleeping between messages, the same spend-CPU-to-save-latency trade
+round trip would already blow it. The cost: a lock-free ring across a
+shared PCI region is more to build and to get right than opening a
+socket, and polling spends a core's own cycles rather than sleeping
+between messages, the same spend-CPU-to-save-latency trade
 "Wait-free synchronization" made inside one process. Doorbell-interrupt
-ivshmem trades some of that CPU spend back for added jitter, which is
-why this appendix names it rather than measures it: it is the wrong
-reach for the same workload this lab is built around, and a better reach
-only for one where the two guests mostly sit idle and a wakeup once in a
-while beats a core that never stops spinning.
+ivshmem trades some of that CPU spend back for added jitter, so it fits
+only a workload where the two guests mostly sit idle and an occasional
+wakeup beats a core that never stops spinning.
 
 Reach for vsock when a zero-config socket is worth the kernel's own copy
 and syscall cost, which is most everything that is not itself on the
@@ -192,9 +186,8 @@ Reach for virtio-fs when the data already is a file and the two
 guests already read and write it as one, a shared configuration
 directory, a log drop point, an image or model artifact one guest
 produces and the other consumes. It is the wrong tool for a hot-path
-handoff, visible directly in the milliseconds this appendix measured
-for a 64-byte record that would cross in well under a microsecond over
-shared memory.
+handoff, visible in the milliseconds the ladder shows for a 64-byte
+record that would cross in well under a microsecond over shared memory.
 
 Past all three of these sits a heavier path this appendix does not
 measure: DPDK's vhost-user transport over shared HugePages, which moves
@@ -418,12 +411,13 @@ Step 2.
 
 ## For deeper coverage
 
-- "ivshmem-spec" (QEMU project, `docs/specs/ivshmem-spec.txt`): the
-  device specification this appendix's ivshmem-plain lane implements
-  against; see `bibliography.md`.
-- "virtio-fs" (virtio-fs project, virtio-fs.gitlab.io): the project
-  documentation for the shared-filesystem transport this appendix's
+- "ivshmem-spec" (QEMU project): the device specification the
+  ivshmem-plain lane implements against.
+- "virtio-fs" (virtio-fs project): the shared-filesystem transport the
   virtio-fs lane measures.
 - `vsock(7)` (Linux kernel documentation): the `AF_VSOCK` address family
-  this appendix's vsock lane connects over, and why guest-to-guest is
-  not a native path within it.
+  the vsock lane connects over, and why guest-to-guest is not a native
+  path within it.
+
+Full citations, with links, are in the
+[bibliography]({{ '/bibliography/' | relative_url }}).

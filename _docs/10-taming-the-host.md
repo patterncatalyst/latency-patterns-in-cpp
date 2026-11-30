@@ -43,11 +43,11 @@ that is free to preempt it, move it, interrupt it, or stall it on a page
 fault, and a general-purpose scheduler has no idea that one particular
 thread's lateness has a physical deadline attached. Fixing that is not a
 code change to the hot path at all; it is a set of host-level guarantees
-requested around it. CLAUDE.md's "Never change the development host" rule
-exists for exactly this reason: isolating a core, raising a thread to
-real-time priority, and locking memory are privileged, system-wide
-changes, and this guide will not make them to the machine it is written
-on. Everything in this chapter instead runs inside a disposable KVM guest
+requested around it. This guide never makes those changes to the machine
+it is written on, for exactly this reason: isolating a core, raising a
+thread to real-time priority, and locking memory are privileged,
+system-wide changes. Everything in this chapter instead runs inside a
+disposable KVM guest
 built for nothing else.
 
 ## Where the jitter comes from, and what removes it
