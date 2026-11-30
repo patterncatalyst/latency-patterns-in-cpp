@@ -8,7 +8,7 @@ description: "Every runnable example in this repo, mapped to the chapter it supp
 Every technique chapter in this guide ships one runnable example under
 [`examples/`](https://github.com/{{ site.github_username }}/{{ site.github_repo }}/tree/main/examples)
 in the repo, measured against the same parcel sortation line, and the first
-appendix adds one of its own. This page fills in one row per example as each
+appendices add their own. This page fills in one row per example as each
 chapter lands. See the
 [iteration plan]({{ '/plans/iteration-plan/' | relative_url }}) for the order
 chapters ship in.
@@ -27,3 +27,4 @@ chapters ship in.
 | [`09-async-processing`](https://github.com/{{ site.github_username }}/{{ site.github_repo }}/tree/main/examples/09-async-processing) | The scan-to-divert hot path's audit write, synchronous-inline versus handed off to a background event-loop consumer (epoll, batching, a buffer pool, bounded backpressure), plus a backpressure-shedding demo and an idiomatic Rust lane built on async/await and the smol executor | [Asynchronous processing]({{ '/docs/09-asynchronous-processing/' | relative_url }}) |
 | [`10-taming-the-host`](https://github.com/{{ site.github_username }}/{{ site.github_repo }}/tree/main/examples/10-taming-the-host) | The scan-to-divert hot path run against a background noise load inside a throwaway KVM guest, untuned against CPU isolation, pinning, SCHED_FIFO scheduling, and memory locking applied individually and combined, plus a cyclictest before/after of the guest's own scheduling latency | [Taming the host]({{ '/docs/10-taming-the-host/' | relative_url }}) |
 | [`12-inter-vm-ipc`](https://github.com/{{ site.github_username }}/{{ site.github_repo }}/tree/main/examples/12-inter-vm-ipc) | A parcel-handoff round trip measured between two throwaway KVM guests over three transports, a shared ivshmem region, a vsock socket, and a shared virtio-fs directory, as a latency ladder spanning three orders of magnitude | [Appendix A: sharing memory between virtual machines]({{ '/docs/12-appendix-inter-vm-ipc/' | relative_url }}) |
+| [`13-rdma-remote-memory`](https://github.com/{{ site.github_username }}/{{ site.github_repo }}/tree/main/examples/13-rdma-remote-memory) | A one-sided RDMA write proven over software RoCE between two throwaway KVM guests: the client writes straight into the server's registered buffer by rkey, and the server verifies the bytes with its CPU uninvolved in the transfer (correctness only, no latency) | [Appendix B: remote memory across hosts]({{ '/docs/13-appendix-rdma/' | relative_url }}) |
