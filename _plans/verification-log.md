@@ -314,3 +314,22 @@ production SR-IOV passthrough path (SR-IOV Network Operator, NFD, PerformancePro
 vfio-pci VF, RoCEv2 PFC/ETS) is described but not run: it needs an RDMA NIC this
 host does not have. Single-node OpenShift Local has no live migration or HA
 regardless. python3 -I scripts/validate.py passes.*
+
+## 12-appendix-inter-vm-ipc.md guided demo + deck (r13)
+
+*Verification status: verified (documentation + companion deck, no new
+measurement). Added an "Exercise it yourself" guided walkthrough to Appendix A:
+numbered steps whose commands match examples/12-inter-vm-ipc/demo.sh exactly
+(build, provision, run, cat results/ivshmem.txt, ctest -R ShmRing, down) and whose
+expected output is copied verbatim from the r10 measured results/ files
+(ivshmem/vsock/virtiofs p50 0.569/163.129/3379.659 us), not re-measured. Built the
+companion demo deck presentation/deck-appendix-a-inter-vm-ipc.js (10 slides, 10
+notes, notesCount==slideCount asserted on build), diagram-led: Figure A.1
+(inter-vm-ipc-paths), the SPSC ring (wait-free-spsc-handoff), the mean-versus-tail
+figure, and a new latency-ladder figure (assets/diagrams/inter-vm-ipc-ladder.svg +
+.excalidraw, bars log-scaled from the same measured p50 values). Deck author/company
+set to "Pattern Catalyst" (no owner name in pptx metadata). Added a speaker runbook
+presentation/demo-walkthrough-appendix-a.md. QA-rendered slides 5/7/8 (figure
+centered, table columns do not wrap, code comments green, logo + page number on
+every content slide). lgtm-professional-voice scan reports 0 ban-tier on the new
+prose; python3 -I scripts/validate.py passes all three checks.*

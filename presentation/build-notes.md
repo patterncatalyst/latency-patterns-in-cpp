@@ -8,6 +8,7 @@ Guide in C++".
 |---|---|---|
 | `deck-101.js` | `latency-patterns-101-measuring-latency.pptx` | 22 |
 | `deck-201.js` | `latency-patterns-201-the-patterns-measured.pptx` | 26 |
+| `deck-appendix-a-inter-vm-ipc.js` | `latency-patterns-appendix-a-inter-vm-ipc.pptx` | 10 |
 
 - **101 - Measuring Latency as a Distribution** (intro, any engineer): the
   average hides the problem, measure the distribution on the physical
@@ -16,6 +17,10 @@ Guide in C++".
 - **201 - The Patterns, Measured** (practitioners): each representative pattern
   as problem, a real code excerpt, a measured-distribution table, and the
   trade-off, plus the Rust lanes and the catalog as a decision tool.
+- **Appendix A - Sharing Memory Between Virtual Machines** (companion demo deck):
+  diagram-led, built to run alongside the `examples/12-inter-vm-ipc` demo. The
+  three transports, the shared-memory ring, the measured latency ladder, and the
+  run-it-yourself steps. Speaker runbook in `demo-walkthrough-appendix-a.md`.
 
 ## Rebuild
 
