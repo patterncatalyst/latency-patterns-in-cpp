@@ -392,7 +392,7 @@ splits across more than two.
 
 - Pekka Enberg, *Latency: Reduce Delay in Software Systems* (Manning,
   2025): this guide's reference work for chapter arc and technique
-  coverage; see `bibliography.md`.
+  coverage; see the [bibliography]({{ '/bibliography/' | relative_url }}).
 - Maurice Herlihy and Nir Shavit, *The Art of Multiprocessor Programming*
   (Morgan Kaufmann): the formal definitions of wait-free, lock-free, and
   obstruction-free progress this chapter's ring satisfies the strongest of.

@@ -339,7 +339,7 @@ where their data sits to how they hand work to each other without a lock.
 
 - Pekka Enberg, *Latency: Reduce Delay in Software Systems* (Manning,
   2025): this guide's reference work for chapter arc and technique
-  coverage; see `bibliography.md`.
+  coverage; see the [bibliography]({{ '/bibliography/' | relative_url }}).
 - Ulrich Drepper, "What Every Programmer Should Know About Memory" (Red
   Hat, 2007): the cache-line and false-sharing mechanics this chapter
   measures directly, from the engineer who wrote the canonical paper on

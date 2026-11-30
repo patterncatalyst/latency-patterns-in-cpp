@@ -289,4 +289,4 @@ just named as the heaviest one on the line.
   behind the law this chapter applies.
 - Pekka Enberg, *Latency: Reduce Delay in Software Systems* (Manning, 2025):
   this guide's reference work for chapter arc and technique coverage; see
-  `bibliography.md`.
+  the [bibliography]({{ '/bibliography/' | relative_url }}).

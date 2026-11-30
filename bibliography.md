@@ -25,9 +25,9 @@ host.
 |---|---|---|---|---|
 | [*Latency: Reduce Delay in Software Systems*](https://www.manning.com/books/latency) | Pekka Enberg | Manning | 2025 | The guide's reference work for chapter arc and technique coverage, regrouped here into one pattern per chapter, measured on a single host |
 | [*Introduction to Algorithms*, 3rd ed.](https://mitpress.mit.edu/9780262033848/introduction-to-algorithms/) | Thomas H. Cormen, Charles E. Leiserson, Ronald L. Rivest, Clifford Stein | MIT Press | 2009 | Eliminating work: the average-case analysis behind a hash table's O(1) lookup, and the constant it hides against a direct array index |
-| *Programming Pearls*, 2nd ed. | Jon Bentley | Addison-Wesley | 2000 | Eliminating work: trading space for time with a precomputed table |
+| [*Programming Pearls*, 2nd ed.](https://www.informit.com/store/programming-pearls-9780201657883) | Jon Bentley | Addison-Wesley | 2000 | Eliminating work: trading space for time with a precomputed table |
 | [*Operating Systems: Three Easy Pieces*](https://pages.cs.wisc.edu/~remzi/OSTEP/) | Remzi H. Arpaci-Dusseau, Andrea C. Arpaci-Dusseau | Arpaci-Dusseau Books (ostep.org) | 2018 | Eliminating work: demand paging, and why a page's first touch is where its cost lands |
-| *The Art of Multiprocessor Programming*, 2nd ed. | Maurice Herlihy, Nir Shavit, Victor Luchangco, Michael Spear | Morgan Kaufmann | n/a | Wait-free synchronization, exploiting concurrency, shard-per-core: wait-free/lock-free progress definitions, data and task parallelism, and partitioned lock-free designs |
+| [*The Art of Multiprocessor Programming*, 2nd ed.](https://shop.elsevier.com/books/the-art-of-multiprocessor-programming/herlihy/978-0-12-415950-1) | Maurice Herlihy, Nir Shavit, Victor Luchangco, Michael Spear | Morgan Kaufmann | n/a | Wait-free synchronization, exploiting concurrency, shard-per-core: wait-free/lock-free progress definitions, data and task parallelism, and partitioned lock-free designs |
 | [*Rust Atomics and Locks*](https://marabos.nl/atomics/) | Mara Bos | O'Reilly | 2023 | Wait-free synchronization and exploiting concurrency: acquire/release ordering, `UnsafeCell`-based concurrent structures, and `std::thread::scope` |
 | [*Designing Data-Intensive Applications*](https://www.oreilly.com/library/view/designing-data-intensive-applications/9781491903063/) | Martin Kleppmann | O'Reilly | 2017 | Caching and shard-per-core: caching, staleness, and materialized views, plus horizontal/vertical partitioning, request routing, and rebalancing across more than one node; reference for both chapters' cross-node v2 backlog |
 
@@ -46,7 +46,7 @@ host.
 | Title | Speaker | Host | Year | Used for |
 |---|---|---|---|---|
 | ["How NOT to Measure Latency"](https://www.infoq.com/presentations/latency-response-time/) | Gil Tene | Azul Systems | n/a | Source of the coordinated-omission correction `measure::LatencyRecorder` implements (running example and harness; latency as a distribution) |
-| "Machine Architecture: Things Your Programming Language Never Told You" | Herb Sutter | n/a | 2007 | Zero-copy data layout: array-of-structs versus struct-of-arrays, and why the gap grows with the struct's width |
+| ["Machine Architecture: Things Your Programming Language Never Told You"](https://www.youtube.com/watch?v=L7zSU9HI-6I) | Herb Sutter | n/a | 2007 | Zero-copy data layout: array-of-structs versus struct-of-arrays, and why the gap grows with the struct's width |
 
 ## Tools, specifications, and project documentation
 

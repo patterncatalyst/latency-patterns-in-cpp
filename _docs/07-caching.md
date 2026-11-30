@@ -269,7 +269,7 @@ tracker split by barcode hash across one worker per core.
 
 - Pekka Enberg, *Latency: Reduce Delay in Software Systems* (Manning,
   2025): this guide's reference work for chapter arc and technique
-  coverage; see `bibliography.md`.
+  coverage; see the [bibliography]({{ '/bibliography/' | relative_url }}).
 - Yazhuo Zhang, Juncheng Yang, Yao Yue, Ymir Vigfusson, and K. V. Rashmi,
   "SIEVE is Simpler than LRU: an Efficient Turn-Key Eviction Algorithm for
   Web Caches" (USENIX NSDI, 2024): the source of the eviction algorithm

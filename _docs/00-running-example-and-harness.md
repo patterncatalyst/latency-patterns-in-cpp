@@ -309,7 +309,7 @@ changes once the correction for coordinated omission, built into
 
 - Pekka Enberg, *Latency: Reduce Delay in Software Systems* (Manning, 2025):
   this guide's reference work for chapter arc and technique coverage; see
-  `bibliography.md`.
+  the [bibliography]({{ '/bibliography/' | relative_url }}).
 - Gil Tene, "How NOT to Measure Latency" (conference talk, Azul Systems):
   the source for the coordinated-omission correction `LatencyRecorder`
   implements.

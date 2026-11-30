@@ -216,12 +216,12 @@ measuring latency at all. The implementation lives at
 
 ## Build, run, observe
 
-Prerequisites: a Linux workstation with KVM enabled (`/dev/kvm` usable by
-your user) and `qemu-system-x86_64`, plus `cloud-localds` and a Fedora
-cloud image for the lab scripts. No RDMA hardware and no host packages are
-needed: each guest installs `rdma-core`, the RDMA development libraries,
-`gcc-c++`, and the `rxe` module itself at first boot. The one-sided write
-program is C++23, compiled inside the guests.
+This demo runs on the two-guest KVM lab; the
+[Lab setup]({{ '/lab-setup/' | relative_url }}) page has the prerequisites
+and one-time steps. No RDMA hardware and no host packages are needed: each
+guest installs `rdma-core`, the RDMA development libraries, `gcc-c++`, and
+the `rxe` module itself at first boot, and the one-sided write program is
+C++23, compiled inside the guests.
 
 ```bash
 cd examples/13-rdma-remote-memory && ./demo.sh provision && ./demo.sh run
